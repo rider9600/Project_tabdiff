@@ -1,0 +1,10 @@
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Policy & Calls & Time (s) & Shape (\%) & Trend (\%) & AUROC \\
+\midrule
+Original 50 & 99 & $78.3\pm24.0$ & $1.62\pm0.16$ & $3.39\pm0.24$ & $0.8981\pm0.0028$ \\
+Full correction, 38 steps & 75 & $69.0\pm18.9$ & $1.86\pm0.04$ & $3.66\pm0.27$ & $0.8978\pm0.0014$ \\
+Every other, 50 steps & 75 & $71.2\pm36.8$ & $1.74\pm0.17$ & $5.74\pm3.93$ & $0.8989\pm0.0028$ \\
+Schedule-based, 50 steps & 75 & $48.3\pm21.4$ & $1.62\pm0.18$ & $3.43\pm0.29$ & $0.8985\pm0.0020$ \\
+\bottomrule
+\end{tabular}

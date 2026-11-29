@@ -1,303 +1,202 @@
-\documentclass[aspectratio=169, 10pt]{beamer}
+﻿\documentclass[aspectratio=169,10pt]{beamer}
 \usetheme{Madrid}
 \usecolortheme{beaver}
-
-\usepackage{amsmath, amssymb, amsthm}
-\usepackage{booktabs}
-\usepackage{graphicx}
-\usepackage{tikz}
-\usepackage{algorithm2e}
-\usepackage{hyperref}
-
-\title[TabDiff Reproduction \& Extension]{TabDiff: Mixed-Type Diffusion for Tabular Data}
-\subtitle{Paper Reproduction, Algorithmic Extensions, and Experimental Evaluation}
-\author[DFMGAI Team]{Course Project: Diffusion \& Flow Matching Generative AI (DFMGAI)}
-\institute[University]{Department of Computer Science \& Engineering}
-\date{\today}
+\usepackage{amsmath,booktabs,graphicx}
+\setbeamertemplate{navigation symbols}{}
+\title[TabDiff]{TabDiff Reproduction and Selective Numerical Correction}
+\subtitle{Diffusion and Flow Matching Generative AI}
+\author{DFMGAI Project Team}
+\date{}
 
 \begin{document}
-
-% Title slide
 \begin{frame}
-  \titlepage
+\titlepage
 \end{frame}
 
-% Outline / Agenda
-\begin{frame}{Presentation Outline}
-  \tableofcontents
+\begin{frame}{30-minute presentation plan}
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+Section & Minutes \\
+\midrule
+(a) Problem statement and motivation & 2 \\
+(b) Gaps addressed & 2 \\
+(c) Problem formulation & 3 \\
+(d) Algorithm & 4 \\
+(e) Theory & 4 \\
+(f) Experiments & 5 \\
+(g) Extensions done as part of the project & 3 \\
+(h) New results and algorithms & 3 \\
+(i) New experimental results and questions & 4 \\
+\bottomrule
+\end{tabular}
 \end{frame}
 
-% =========================================================================
-% (a) Problem statement and motivation
-% =========================================================================
 \section{(a) Problem Statement and Motivation}
-
-\begin{frame}{(a) Problem Statement and Motivation}
-  \textbf{Background:}
-  \begin{itemize}
-    \item Tabular data is ubiquitous across mission-critical domains: finance, clinical trials, healthcare, e-commerce, and fraud detection.
-    \item Synthetic tabular data generation is crucial for:
-      \begin{itemize}
-        \item \textbf{Privacy Protection:} Sharing synthetic data without leaking sensitive patient/user records.
-        \item \textbf{Data Augmentation:} Mitigating class imbalance and boosting downstream ML performance.
-        \item \textbf{Imputation:} Handling missing column entries conditioned on observed features.
-      \end{itemize}
-  \end{itemize}
-  \vspace{0.3cm}
-  \textbf{Core Challenge:}
-  \begin{itemize}
-    \item Tabular data violates standard generative assumptions:
-      \begin{itemize}
-        \item \textbf{Mixed-type Heterogeneity:} Continuous variables (e.g., income, blood pressure) and discrete/categorical variables (e.g., zip code, diagnosis, education).
-        \item \textbf{Complex Multimodal Inter-correlations:} Nonlinear relationships between continuous and discrete columns.
-        \item \textbf{Drastic Column Variance \& Disparity:} Feature scales and distributions vary widely.
-      \end{itemize}
-  \end{itemize}
+\begin{frame}{(a) Problem statement and motivation}
+\begin{itemize}
+\item Learn a distribution over mixed numerical and categorical rows from a finite table.
+\item Generate rows that preserve marginals, correlations and downstream predictive utility.
+\item For imputation, regenerate missing coordinates while respecting observed features.
+\item Example: Adult income depends on joint structure involving age, occupation and education. Matching each column alone can still give poor synthetic training data.
+\end{itemize}
+\note{2 minutes. Use the Adult example and distinguish synthesis from imputation.}
 \end{frame}
 
-% =========================================================================
-% (b) Gaps addressed
-% =========================================================================
 \section{(b) Gaps Addressed}
-
-\begin{frame}{(b) Gaps in Existing Literature Addressed by TabDiff}
-  \begin{columns}
-    \begin{column}{0.5\textwidth}
-      \textbf{Prior Paradigm 1: Latent Continuous Embedding}
-      \begin{itemize}
-        \item (e.g., TabSyn, CoDi, STaSy)
-        \item Encodes categorical variables into latent continuous vectors via VAE/encoders, then runs standard Gaussian diffusion.
-        \item \alert{Gap:} Autoencoder bottleneck causes information loss, quantization artifacts, and decoding degradation on discrete features.
-      \end{itemize}
-    \end{column}
-    \begin{column}{0.5\textwidth}
-      \textbf{Prior Paradigm 2: Disjoint Discrete + Continuous}
-      \begin{itemize}
-        \item (e.g., TabDDPM, mixed discrete-continuous diffusion)
-        \item Employs discrete-time continuous diffusion for numerical and discrete diffusion (D3PM) for categorical.
-        \item \alert{Gap:} Imperfect synchronization across modalities; uniform pre-scheduled noise ignores column heterogeneity; accumulated discrete decoding error.
-      \end{itemize}
-    \end{column}
-  \end{columns}
-  \vspace{0.4cm}
-  \begin{block}{TabDiff's Unified Solution}
-    Directly models mixed-type tabular data in data space using a \textbf{unified continuous-time diffusion framework} with \textbf{feature-wise learnable noise schedules} and \textbf{mixed-type stochastic error correction}.
-  \end{block}
+\begin{frame}{(b) Gaps addressed}
+\begin{itemize}
+\item TabDDPM uses discrete-time Gaussian and multinomial corruption.
+\item CoDi uses two co-evolving diffusion models. TabSyn diffuses in an autoencoder latent space.
+\item TabDiff directly models both feature types at a shared continuous time, using column-specific corruption schedules and one joint denoiser.
+\item In absorbing-mask diffusion, a revealed category persists. TabDiff's stochastic sampler can remask it and try again.
+\end{itemize}
+\smallskip
+\footnotesize \href{https://arxiv.org/abs/2410.20626}{Shi et al., TabDiff, ICLR 2025}
+\note{2 minutes. Connect native types, column-specific schedules and resampling to specific design challenges.}
 \end{frame}
 
-% =========================================================================
-% (c) Problem Formulation
-% =========================================================================
 \section{(c) Problem Formulation}
-
-\begin{frame}{(c) Problem Formulation}
-  \textbf{Data Representation:}
-  \begin{itemize}
-    \item A tabular row $x = [x_{\text{num}}, x_{\text{cat}}]$ consists of $N_{\text{num}}$ continuous features and $N_{\text{cat}}$ categorical features.
-    \item Continuous features: $x_{\text{num}} \in \mathbb{R}^{D_{\text{num}}}$, normalized to zero mean and unit variance.
-    \item Categorical features: $x_{\text{cat}} = [c_1, \dots, c_{N_{\text{cat}}}]$, where each $c_i \in \{0, 1\}^{K_i}$ is a one-hot vector with an extra $[MASK]$ token dimension ($K_i + 1$).
-  \end{itemize}
-  \vspace{0.3cm}
-  \textbf{Joint Continuous-Time Forward Process $q(x_t | x_0)$ ($t \in [0, 1]$):}
-  \begin{itemize}
-    \item \textbf{Numerical features (VP-SDE formulation):}
-      $$q(x_{\text{num}, t} | x_{\text{num}, 0}) = \mathcal{N}\left(\alpha_t x_{\text{num}, 0},\, \sigma_t^2 I\right), \quad \alpha_t = \sqrt{1 - \sigma_t^2}$$
-    \item \textbf{Categorical features (Continuous-time Categorical Jump Process):}
-      $$q(x_{\text{cat}, t}^i | x_{\text{cat}, 0}^i) = \text{Cat}\left(x_{\text{cat}, t}^i;\, (1 - \beta_t^i) x_{\text{cat}, 0}^i + \beta_t^i m^i\right)$$
-      where $m^i$ is the absorbing $[MASK]$ state token vector.
-  \end{itemize}
+\begin{frame}{(c) Problem formulation}
+\[
+   x=(x^{\rm num},x^{\rm cat})
+   \in\mathbb R^{D_n}\times\prod_{j=1}^{D_c}\{1,\ldots,K_j\}.
+\]
+\begin{itemize}
+\item Fit a train-only quantile transform on numerical columns and encode each categorical column in its own vocabulary plus a mask.
+\item At $t\in[0,1]$, the forward process conditions on the clean row and corrupts each column independently:
+\[
+q(x_t\mid x_0)=\prod_i q(x_{t,i}^{\rm num}\mid x_{0,i}^{\rm num})
+ \prod_j q(x_{t,j}^{\rm cat}\mid x_{0,j}^{\rm cat}).
+\]
+\item The shared denoiser reads the complete corrupted row, so reverse predictions can use cross-column dependencies.
+\end{itemize}
+\note{3 minutes. Explain why conditional forward independence does not impose independence on generated rows.}
 \end{frame}
 
-% =========================================================================
-% (d) Algorithm
-% =========================================================================
 \section{(d) Algorithm}
-
-\begin{frame}{(d) TabDiff Training & Sampling Algorithms}
-  \textbf{Unified Denoising Objective:}
-  $$\mathcal{L}(\theta) = \mathbb{E}_{t, x_0, \epsilon}\left[ \lambda_{\text{num}}(t) \| \hat{x}_{\text{num}, \theta}(x_t, t) - x_{\text{num}, 0} \|^2_2 + \lambda_{\text{cat}}(t) \sum_{i=1}^{N_{\text{cat}}} \text{CE}\left(x_{\text{cat}, 0}^i, \hat{p}_{\theta}(x_{\text{cat}, 0}^i | x_t, t)\right) \right]$$
-  
-  \begin{columns}
-    \begin{column}{0.5\textwidth}
-      \textbf{Key Algorithmic Modules:}
-      \begin{enumerate}
-        \item \textbf{Feature-Wise Learnable Schedules:}
-          $\gamma_i(t) = \text{Softplus}(w_i t + b_i)$ learns customized diffusion speed per column.
-        \item \textbf{Unified Transformer Backbone:}
-          Cross-column attention models continuous-discrete correlations simultaneously.
-      \end{enumerate}
-    \end{column}
-    \begin{column}{0.5\textwidth}
-      \textbf{Mixed-Type Stochastic Sampler:}
-      \begin{itemize}
-        \item Reverses numerical variables via ODE/SDE flow:
-          $dx = f(x, t)dt + g(t)dw$
-        \item Reverses categorical variables via discrete posterior transition:
-          $q(x_{s} | x_t, \hat{x}_0)$ for $s < t$.
-        \item Injects stochastic noise churn to rectify decoding errors.
-      \end{itemize}
-    \end{column}
-  \end{columns}
+\begin{frame}{(d) Training algorithm}
+\begin{enumerate}
+\item Draw a row and one $t\sim U(0,1)$.
+\item Add Gaussian noise to each numerical value and independently mask categorical values.
+\item Tokenize columns and pass them through a Transformer encoder, a time-conditioned MLP, a Transformer decoder and reconstruction heads.
+\item Fit numerical denoising and masked categorical log likelihood jointly. Update the denoiser and schedule exponents by backpropagation.
+\end{enumerate}
+\note{2 minutes. Explain how the MLP uses time and how both loss terms affect shared parameters.}
 \end{frame}
 
-% =========================================================================
-% (e) Theory
-% =========================================================================
+\begin{frame}{(d) Sampling and conditional generation}
+\begin{enumerate}
+\item Start with Gaussian numerical noise and all categories masked.
+\item At each reverse step, move slightly forward to add noise and potentially remask categories.
+\item Use the joint denoiser for a numerical Euler update and a categorical posterior draw. A second denoiser call corrects the numerical update at nonterminal steps.
+\item In imputation, refresh observed values at the matching noise level. Guidance combines the joint inpainting estimate and a target-only estimate.
+\end{enumerate}
+\note{2 minutes. Explain why numerical corrections and categorical revision opportunities have different roles.}
+\end{frame}
+
 \section{(e) Theory}
-
-\begin{frame}{(e) Theoretical Foundations}
-  \textbf{1. Continuous-Time Mixed-Type ELBO:}
-  \begin{itemize}
-    \item The joint log-likelihood variational lower bound decomposes additively into continuous Fisher divergence and discrete jump-rate cross-entropy:
-    $$\log p(x_0) \ge - \mathcal{L}_{\text{prior}} - \int_0^1 \left( \mathcal{L}_{\text{score}}(t) + \mathcal{L}_{\text{jump}}(t) \right) dt$$
-  \end{itemize}
-  \vspace{0.2cm}
-  \textbf{2. Feature-Wise Noise Schedule Identifiability:}
-  \begin{itemize}
-    \item When feature columns have disparate intrinsic dimensionalities and entropies $H(x^{(i)})$, a shared noise schedule forces under-fitting on high-entropy features or over-noising on low-entropy features.
-    \item Learning monotonic feature-dependent schedules $\gamma_i(t)$ minimizes the integrated gradient variance:
-    $$\operatorname{Var}\left( \nabla_\theta \mathcal{L}_t \right) = \sum_{i} \psi_i(\gamma_i(t))$$
-  \end{itemize}
-  \vspace{0.2cm}
-  \textbf{3. Stochastic Decoding Error Bound:}
-  \begin{itemize}
-    \item In discrete reverse steps, deterministic projection $\arg\max$ compounds categorical classification error $\mathcal{O}(T \cdot \epsilon_{\text{step}})$. Stochastic resampling reduces error accumulation to $\mathcal{O}(\sqrt{T} \cdot \epsilon_{\text{step}})$.
-  \end{itemize}
+\begin{frame}{(e) Numerical and categorical schedules}
+\textbf{Numerical variance-exploding diffusion}
+\[
+ x_{t,i}=x_{0,i}+\sigma_i(t)\epsilon_i,\quad
+ \sigma_i(t)=\left[(1-t)\sigma_{\min}^{1/\rho_i}
+                  +t\sigma_{\max}^{1/\rho_i}\right]^{\rho_i}.
+\]
+\[
+  \frac{dx_i}{dt}=\dot\sigma_i(t)\frac{x_{t,i}-D_i(x_t,t)}{\sigma_i(t)}.
+\]
+\textbf{Categorical absorbing-mask diffusion}
+\[
+ \alpha_j(t)=1-t^{k_j},\qquad
+ P(x_{s,j}\ne m_j\mid x_{t,j}=m_j)
+    =\frac{\alpha_j(s)-\alpha_j(t)}{1-\alpha_j(t)},\quad s<t.
+\]
+\small The learned $\rho_i$ and $k_j$ control when each feature becomes informative. The implementation bounds the categorical endpoints.
+\note{2 minutes. Derive the numerical drift from the denoiser score identity and explain the categorical survival probability.}
 \end{frame}
 
-% =========================================================================
-% (f) Experiments
-% =========================================================================
+\begin{frame}{(e) Joint objective and assumptions}
+\[
+ \mathcal L=\lambda_n\mathcal L_{\rm EDM}
+             +\lambda_c\mathcal L_{\rm masked}.
+\]
+\begin{itemize}
+\item The numerical term uses weighted squared error in the implementation.
+\item The masked cross-entropy weight is $-\alpha'_j(t)/(1-\alpha_j(t))$. A revealed category uses the copy branch.
+\item The reference setup anneals $\lambda_n$ to zero while keeping $\lambda_c=1$.
+\item Assumptions to test include fixed endpoint schedules, independent conditional corruption, and whether one shared network allocates capacity well to rare columns and groups.
+\end{itemize}
+\note{2 minutes. Explain which assumptions follow from the math and which weaknesses are hypotheses.}
+\end{frame}
+
 \section{(f) Experiments}
-
-\begin{frame}{(f) Experimental Reproduction Setup}
-  \textbf{Evaluation Protocol on Adult Benchmark Dataset:}
-  \begin{itemize}
-    \item Dataset Reproduced: \textbf{Adult} (income classification; 32,561 training rows, 16,281 test rows, 6 numerical + 9 categorical features), trained for the full \textbf{8,000 epochs} on NVIDIA Tesla T4 GPU.
-  \end{itemize}
-  \vspace{0.2cm}
-  \textbf{Metrics Evaluated (Matching Paper Tables 1--3, 7--10):}
-  \begin{enumerate}
-    \item \textbf{Statistical Fidelity:} Column Shape (KST/TVD), Column Pair Trend (Pearson/Contingency), $\alpha$-Precision, $\beta$-Recall, and C2ST (Logistic Detection).
-    \item \textbf{Machine Learning Efficiency (MLE):} Train on Synthetic, Test on Real (TSTR) using XGBoost Classifier (AUROC, Binary F1, Accuracy).
-    \item \textbf{Privacy (DCR):} Distance to Closest Record comparing synthetic-to-real vs. synthetic-to-test L1 distances.
-  \end{enumerate}
+\begin{frame}{(f) Published experiments and Adult reproduction}
+\small
+\begin{itemize}
+\item Seven paper datasets, evaluated on fidelity, downstream utility, target-column imputation and nearest-record distance.
+\item Average Shape/Trend errors are 1.17/1.80 with learned stochastic TabDiff and 1.39/2.29 with fixed deterministic TabDiff.
+\item Local run: Adult, 8,000 epochs, 32,561 generated rows per saved checkpoint variant.
+\end{itemize}
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+Metric & Paper & Local & Local EMA \\
+\midrule
+Shape error (\%) & $0.63\pm0.05$ & 0.76 & 0.80 \\
+Trend error (\%) & $1.49\pm0.16$ & 1.46 & 1.60 \\
+XGBoost AUROC & $0.912\pm0.002$ & 0.9135 & 0.9138 \\
+Detection score & 0.9950 & 0.9788 & 0.9850 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\note{3 minutes. Discuss the baseline checks and the difference between sampling seeds and model training seeds.}
 \end{frame}
 
-\begin{frame}{(f) Full 8,000-Epoch Empirical Reproduction (Adult Dataset)}
-  \begin{columns}
-    \begin{column}{0.54\textwidth}
-      \scriptsize
-      \begin{tabular}{lcc}
-        \toprule
-        \textbf{Metric (Adult)} & \textbf{TabDiff Paper} & \textbf{Our Repro (8k)} \\
-        \midrule
-        Shape Error (\%) $\downarrow$ & $0.63 \pm 0.05$ & \textbf{0.76\%} (99.24\%) \\
-        Trend Error (\%) $\downarrow$ & $1.49 \pm 0.16$ & \textbf{1.46\%} (98.54\%) \\
-        MLE (XGB AUROC) $\uparrow$   & $0.912 \pm 0.002$ & \textbf{0.9135} \\
-        C2ST (Detection) $\uparrow$  & $0.9950$ & \textbf{0.9788} \\
-        $\alpha$-Precision (\%) $\uparrow$ & $99.02 \pm 0.20$ & \textbf{98.80\%} \\
-        $\beta$-Recall (\%) $\uparrow$ & $51.64 \pm 0.20$ & \textbf{54.40\%} \\
-        Data Validity (\%) $\uparrow$ & 100.0\% & \textbf{100.0\%} \\
-        \bottomrule
-      \end{tabular}
-      \vspace{0.15cm}
-      \newline
-      \tiny
-      Note: DCR on 2:1 real/test split is $0.7390$ (paper uses 1:1 equal split for $50.10\%$).
-    \end{column}
-    \begin{column}{0.44\textwidth}
-      \begin{figure}
-        \centering
-        \includegraphics[width=\textwidth]{density_plots.png}
-        \caption{\footnotesize Real vs. Synthetic Feature Density (Epoch 8,000)}
-      \end{figure}
-    \end{column}
-  \end{columns}
+\begin{frame}{(f) Adult fidelity and protocol differences}
+\begin{columns}[T]
+\column{.59\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=.68\textheight,keepaspectratio]{density_plots.png}
+\column{.39\textwidth}
+\small
+\begin{itemize}
+\item Shape compares marginals. Trend compares column pairs.
+\item Local $\alpha$/$\beta$ use a custom approximation to the author's evaluation.
+\item Local DCR uses unequal reference pools. The paper's DCR uses a separate equal split.
+\end{itemize}
+\end{columns}
+\note{2 minutes. Explain why DCR changes with reference pool size and what the plots do not measure.}
 \end{frame}
 
-% =========================================================================
-% (g) Extensions done as part of the project
-% =========================================================================
 \section{(g) Extensions Done as Part of the Project}
-
-\begin{frame}{(g) Proposed Extensions (Conceptual / Future Work)}
-  \begin{enumerate}
-    \item \textbf{Extension 1: Fast High-Order Mixed Sampler (Prototype)}
-      \begin{itemize}
-        \item \emph{Motivation:} Baseline TabDiff requires 50--100 NFEs, leading to higher inference latency.
-        \item \emph{Design:} Adaptive 2nd-order Heun predictor for continuous columns coupled with dynamic step-skipped categorical sampling (\texttt{extensions/fast\_sampler.py}; conceptual prototype, not yet integrated/benchmarked).
-      \end{itemize}
-    \vspace{0.2cm}
-    \item \textbf{Extension 2: Feature-Correlation Guided Scheduling (Future Work)}
-      \begin{itemize}
-        \item \emph{Motivation:} Independent learnable schedules ignore covariance between strongly coupled columns (e.g., Education \& Occupation).
-        \item \emph{Design:} Mutual-information conditioned schedule coupling (proposed future direction; not implemented).
-      \end{itemize}
-    \vspace{0.2cm}
-    \item \textbf{Extension 3: Class-Imbalanced Conditional Synthesis (Future Work)}
-      \begin{itemize}
-        \item \emph{Motivation:} Real tabular datasets often exhibit severe class imbalance.
-        \item \emph{Design:} Target-guided mixed diffusion with adaptive CFG scaling (proposed future direction; not implemented).
-      \end{itemize}
-  \end{enumerate}
+\begin{frame}{(g) Extension implemented}
+\begin{itemize}
+\item Add optional placement of numerical Heun corrections to the existing sampler.
+\item Use 50 categorical update opportunities while limiting Heun to 25 nonterminal steps.
+\item Select the steps using a score derived from the learned noise schedules. The policy requires no retraining or extra denoiser evaluations.
+\item Baselines: original 50-step sampler, full correction on 38 steps, and every-other correction on the 50-step grid.
+\end{itemize}
+\note{3 minutes. Discuss why the paper's fewer-step ablation changes both types of updates and why same-grid placement is a separate question.}
 \end{frame}
 
-% =========================================================================
-% (h) New results and Algorithms
-% =========================================================================
 \section{(h) New Results and Algorithms}
-
-\begin{frame}{(h) Proposed Algorithmic Design (Future Work)}
-  \textbf{Proposed Algorithm: Accelerated Mixed-Type Predictor-Corrector Sampler}
-  \begin{algorithm}[H]
-    \footnotesize
-    \KwIn{Trained model $\theta$, step count $S \ll T$, schedule $\gamma(t)$, initial noise $x_1$}
-    \KwOut{Synthetic tabular sample $x_0$}
-    Discretize time steps: $1 = t_0 > t_1 > \dots > t_S = 0$;\\
-    \For{$k = 0$ \KwTo $S-1$}{
-      Compute unified drift and discrete posterior at $t_k$;\\
-      \textbf{Continuous predictor:} 2nd-order Heun update for $x_{\text{num}, t_{k+1}}$;\\
-      \textbf{Categorical predictor:} Analytic transition with lookahead probability vector;\\
-      \textbf{Langevin Corrector step:} Correct discrete-continuous boundary alignment;\\
-    }
-    \Return $\text{Decode}(x_0)$;
-  \end{algorithm}
-  \begin{block}{Status}
-    Algorithmic design drafted in \texttt{extensions/fast\_sampler.py}; integration with \texttt{UnifiedCtimeDiffusion} and empirical benchmarking remain future work.
-  \end{block}
+\begin{frame}{(h) Budgeted corrector placement}
+\small
+For consecutive noise levels let $u_{i,j}=\log(\sigma_j(t_i)/\sigma_d)$ and $\bar u_{i,j}=(u_{i,j}+u_{i-1,j})/2$.
+\[
+  S_i=\left[\frac{1}{D_n}\sum_j
+   \left(\frac{u_{i,j}-u_{i-1,j}}{\cosh(\bar u_{i,j})}\right)^2\right]^{1/2}.
+\]
+\begin{enumerate}
+\item Precompute the score and select the 25 highest nonterminal indices.
+\item Apply churn, mask transition and Euler at every step as usual.
+\item Run the numerical Heun call only at selected indices.
+\end{enumerate}
+50 predictor and 25 corrector calls yield 75 calls per batch. Full correction on 50 steps uses 99.
+\note{3 minutes. Derive the crossover factor as the derivative of the EDM signal/noise angle. The score is a proxy and the comparison tests it.}
 \end{frame}
 
-% =========================================================================
-% (i) New experimental results
-% =========================================================================
 \section{(i) New Experimental Results}
-
-\begin{frame}{(i) Summary of Verified Findings \& Future Experiments}
-  \textbf{Verified Reproduction Findings (Adult Dataset, 8,000 Epochs):}
-  \begin{itemize}
-    \item \textbf{Marginal \& Pairwise Fidelity:} Reproduced $0.76\%$ Shape error ($99.24\%$ score) and $1.46\%$ Trend error ($98.54\%$ score), closely matching the paper's $0.63\%$ and $1.49\%$.
-    \item \textbf{Downstream Utility (MLE):} XGBoost trained on synthetic data achieved \textbf{0.9135 AUROC} (EMA: \textbf{0.9138}, paper: $0.912$) on real test data.
-    \item \textbf{Sample-Level Quality:} $\alpha$-Precision of \textbf{98.80\%} (EMA: \textbf{99.09\%}), $\beta$-Recall of \textbf{54.40\%} (EMA: \textbf{54.81\%}), and C2ST of \textbf{0.9788} (EMA: \textbf{0.9850}).
-  \end{itemize}
-  \vspace{0.2cm}
-  \textbf{Pending / Future Experimental Work:}
-  \begin{itemize}
-    \item Integrating and timing \texttt{FastMixedSampler} against the 8,000-epoch baseline on GPU.
-    \item Reproducing the remaining 6 datasets (Default, Shoppers, Magic, Beijing, News, Diabetes).
-  \end{itemize}
-\end{frame}
-
-% Conclusion slide
-\begin{frame}{Conclusion and Project Summary}
-  \begin{itemize}
-    \item \textbf{Reproduction:} Successfully trained TabDiff for 8,000 epochs on the Adult dataset and verified all paper metrics (Density Shape/Trend, MLE, C2ST, $\alpha$-Precision, $\beta$-Recall, and DCR).
-    \item \textbf{Future Extensions:} Proposed a 2nd-order mixed-type fast sampler, correlation-coupled noise scheduling, and class-imbalanced conditional generation as next steps.
-  \end{itemize}
-  \vspace{0.4cm}
-  \centering
-  \Large \textbf{Thank You! Questions?}
-\end{frame}
-
+\input{correction_results}
 \end{document}
-

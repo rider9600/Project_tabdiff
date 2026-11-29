@@ -1,136 +1,109 @@
-\documentclass[11pt,a4paper]{article}
+﻿\documentclass[11pt,a4paper]{article}
 \usepackage[margin=1in]{geometry}
-\usepackage{amsmath, amssymb, amsthm}
-\usepackage{booktabs}
-\usepackage{graphicx}
-\usepackage{hyperref}
-\usepackage{cite}
-\usepackage{algorithm2e}
-\usepackage{microtype}
-
-\title{\textbf{TabDiff Reproduction and Algorithmic Extensions:\\Mixed-Type Diffusion for Tabular Data Generation}\\[0.3em]
-\large Course Project Final Report --- DFMGAI}
-\author{\textbf{Project Team}\\\textit{Department of Computer Science \& Engineering}}
-\date{\today}
+\usepackage{amsmath,amssymb,booktabs,graphicx,tabularx}
+\usepackage[hidelinks]{hyperref}
+\title{TabDiff Reproduction and Selective Numerical Correction}
+\author{DFMGAI Project Team}
+\date{}
 
 \begin{document}
 \maketitle
-
 \begin{abstract}
-Tabular data synthesis poses distinctive challenges due to the coexistence of continuous and categorical features, complex multimodal correlations, and significant disparity in column-wise distributions. In this project, we reproduce and critically evaluate \textbf{TabDiff} (ICLR 2025), a unified continuous-time diffusion framework for mixed-type tabular data that integrates feature-wise learnable noise schedules and stochastic sampling error correction. We perform a full 8,000-epoch reproduction on the \textbf{Adult} benchmark dataset and evaluate all paper metrics: marginal Shape ($0.76\%$ error / $99.24\%$ score), pairwise Trend ($1.46\%$ error / $98.54\%$ score), Machine Learning Efficiency (XGBoost AUROC $0.9135$, EMA $0.9138$), $\alpha$-Precision ($98.80\%$), $\beta$-Recall ($54.40\%$), C2ST ($0.9788$), and DCR privacy. We also outline conceptual future extensions for accelerated high-order sampling, correlation-guided schedule coupling, and class-imbalanced conditional synthesis.
+TabDiff models numerical and categorical columns jointly through continuous-time diffusion. We audit the method and reproduce unconditional synthesis on Adult with an 8,000-epoch checkpoint. The stored run gives 0.76\% Shape error, 1.46\% Trend error, and 0.9135 downstream AUROC. An inference-only policy uses the learned noise schedules to reduce denoiser calls from 99 to 75 while keeping the categorical grid. In a three-seed Adult CPU pilot, mean Shape was 1.62\% for both policies and mean Trend changed from 3.39\% to 3.43\%. We compare against two matched-call baselines and rank ten follow-up research directions.
 \end{abstract}
 
-\section{Introduction and Paper Summary}
-Tabular datasets serve as the cornerstone of real-world decision systems in finance, healthcare, and enterprise management. Traditional tabular generative models rely on Generative Adversarial Networks (e.g., CTGAN) or Variational Autoencoders (e.g., TVAE). Recently, diffusion models have demonstrated remarkable success in continuous domains, motivating extensions to tabular synthesis (e.g., TabDDPM, CoDi, TabSyn).
+\section{Problem and paper context}
+Given exchangeable rows from a fixed schema, learn the joint distribution $p_0(x)$ on $\mathbb R^{D_n}\times\prod_{j=1}^{D_c}\{1,\ldots,K_j\}$. Unconditional synthesis draws new rows. Imputation samples selected coordinates conditionally on observed coordinates. Column marginals, cross-type relationships, and downstream utility can each fail independently. TabDDPM models Gaussian and multinomial noise in discrete time, CoDi uses coupled type-specific denoisers, and TabSyn performs Gaussian diffusion in an autoencoder's continuous latent space. TabDiff uses a shared denoiser on native feature types with a common continuous time and learned column-specific corruption rates. \cite{tabdiff,tabddpm,codi,tabsyn}
 
-\subsection{Key Limitations in Prior Works}
-Existing tabular diffusion models suffer from two primary paradigms:
-\begin{enumerate}
-    \item \textbf{Latent Continuous Embedding:} Methods such as TabSyn encode categorical features into continuous latent vectors using autoencoders before applying Gaussian diffusion. This induces irreversible reconstruction information loss and discrete cluster collapse.
-    \item \textbf{Disjoint Continuous and Discrete Diffusion:} Methods like TabDDPM apply independent Gaussian diffusion to numerical features and D3PM to categorical features. This leads to unsynchronized noise dynamics and catastrophic discrete decoding error accumulation.
-\end{enumerate}
+\section{Method and implementation}
+\paragraph{Input representation.}
+The paper reports numerical mean filling, a separate category for categorical missingness, and quantile normalization of numerical columns. In the released pipeline, preprocessing and schema metadata live in \path{baseline_tabdiff/process_dataset.py} and \path{baseline_tabdiff/utils_train.py}. The latter fits a quantile transform from training values and keeps inverse transforms to recover the original units and labels. The model uses an indexed one-hot block of size $K_j+1$ for categorical column $j$, with one absorbing mask state $m_j$. Training treats the target as a column for unconditional synthesis. The benchmark treats rows as independent examples, with a known schema and category vocabulary. \cite[Sec.~2 and App.~D]{tabdiff}
 
-\subsection{The TabDiff Innovation}
-TabDiff introduces three foundational contributions:
-\begin{itemize}
-    \item \textbf{Unified Continuous-Time Formulation:} Formulates both Gaussian diffusion for numerical features and continuous-time categorical jump processes directly in the original feature space.
-    \item \textbf{Feature-Wise Learnable Schedules:} Parameterizes column-specific noise schedules $\gamma_i(t) = \text{Softplus}(w_i t + b_i)$ to accommodate the severe disparity in column entropy and scale.
-    \item \textbf{Mixed-Type Stochastic Sampler:} Combines numerical ODE/SDE solvers with categorical stochastic jump sampling to actively correct discrete decoding errors during sampling.
-\end{itemize}
+\paragraph{Numerical forward process.}
+Let $t\in[0,1]$, $x_0$ be a clean row and $\epsilon_i\sim\mathcal N(0,1)$ independently. Numerical corruption is variance exploding,
+\[
+ x_{t,i}=x_{0,i}+\sigma_i(t)\epsilon_i,\qquad
+ \sigma_i(t)=\left[(1-t)\sigma_{\min}^{1/\rho_i}
+                       +t\sigma_{\max}^{1/\rho_i}\right]^{\rho_i}.
+\]
+The forward SDE has zero drift and diffusion coefficient $g_i(t)=\sqrt{2\sigma_i(t)\dot\sigma_i(t)}$. The implementation uses $\sigma_{\min}=0.002$, $\sigma_{\max}=80$, and parameterizes $\rho_i$ by a positive offset plus Softplus of a learned parameter. Softplus constrains the exponent. The exponent controls the curvature between fixed endpoints. The Gaussian prior at $t=1$ approximates the endpoint because high noise dominates the normalized signal. For a denoiser $D_i\approx\mathbb E[x_{0,i}\mid x_t]$, the Gaussian score relation is $\partial_i\log p_t(x_t)=(D_i-x_{t,i})/\sigma_i^2$. This yields the numerical probability-flow drift $\dot\sigma_i(x_{t,i}-D_i)/\sigma_i$. The solver follows this drift with the current categorical context. An alternative is variance-preserving corruption, which also attenuates the signal and requires a corresponding drift and loss. \cite[Eqs.~3--5 and 10]{tabdiff}
 
-\section{Problem Formulation and Theory}
-Let a tabular record be represented as $x = [x_{\text{num}}, x_{\text{cat}}]$, with $N_{\text{num}}$ continuous variables and $N_{\text{cat}}$ categorical variables. Each categorical variable $x_{\text{cat}}^i$ is represented as a one-hot vector in $\{0, 1\}^{K_i+1}$, including an absorbing $[MASK]$ token.
+\paragraph{Categorical process.}
+Write $\alpha_j(t)=\exp[-\sigma_j^{\mathrm{cat}}(t)]$ for the survival probability. The clean category survives with probability $\alpha_j(t)$ and is replaced by $m_j$ with probability $1-\alpha_j(t)$. The ideal parameterization is $\alpha_j(t)=1-t^{k_j}$. In the code the mask probability is $\epsilon_{\min}+(1-\epsilon_{\min}-\epsilon_{\max})t^{k_j}$, so endpoints remain numerically bounded. Given a masked state at $t$ and $s<t$, conditioning on the clean class produces
+\[
+ q(x_{s,j}\mid x_{t,j}=m_j,x_{0,j})
+  ={\rm Cat}\left(\frac{(1-\alpha_j(s))m_j+
+                            (\alpha_j(s)-\alpha_j(t))x_{0,j}}{1-\alpha_j(t)}\right).
+\]
+Both coefficients follow by conditioning on the event that masking has occurred by $t$. The denoiser substitutes its clean-class probabilities for $x_{0,j}$. Already revealed categories are copied in this reverse kernel. A structured categorical transition matrix could expose partial class information but would change the posterior and its computational cost. The numerical and categorical corruption kernels factorize given the clean row and time. The corrupted marginal can retain dependencies inherited from the clean distribution, and the reverse network reads all columns. \cite[Eqs.~1--2 and 6--11, App.~B]{tabdiff}
 
-\subsection{Forward Process}
-The forward marginal distribution factorizes across modalities:
-\begin{align}
-    q(x_{\text{num}, t} | x_{\text{num}, 0}) &= \mathcal{N}\left(\alpha_t x_{\text{num}, 0},\, \sigma_t^2 I\right) \\
-    q(x_{\text{cat}, t}^i | x_{\text{cat}, 0}^i) &= \text{Cat}\left((1 - \beta_t^i) x_{\text{cat}, 0}^i + \beta_t^i m^i\right)
-\end{align}
-where $m^i$ denotes the one-hot indicator for the mask state.
+\paragraph{Objective and network.}
+Training draws $t\sim U(0,1)$, corrupts both modalities, and optimizes $\theta$, $\rho_i$, and $k_j$ jointly. The numerical term is squared denoising error. The paper writes a noise-prediction term in Eq.~12, while the code computes EDM-weighted clean prediction error with $w_i=(\sigma_i^2+\sigma_d^2)/(\sigma_i\sigma_d)^2$. The categorical term is negative log probability of the true category on masked entries, weighted by $-\alpha'_j(t)/(1-\alpha_j(t))$. The copy branch contributes zero log loss on already revealed entries. The official settings start both modality weights at 1 and anneal the numerical weight linearly to zero. The column tokenizer feeds a Transformer encoder, a time-conditioned MLP on flattened tokens, a Transformer decoder, and per-column reconstruction heads. The released configuration uses two Transformer layers per stack, token width four, and an MLP time embedding of width 1,024. Cross-column information travels through attention and the shared MLP. Both tasks share parameters, so gradient conflict is possible and is a measurable hypothesis. \cite[Eqs.~9 and 12, App.~D]{tabdiff,edm}
 
-\subsection{Variational Objective}
-The joint training objective optimizes the mixed-type ELBO parameterized by a transformer network $\theta$:
-\begin{equation}
-    \mathcal{L}(\theta) = \mathbb{E}_{t, x_0, \epsilon} \left[ \lambda_{\text{num}}(t) \|\hat{x}_{\text{num}, \theta}(x_t, t) - x_{\text{num}, 0}\|_2^2 + \lambda_{\text{cat}}(t) \sum_{i=1}^{N_{\text{cat}}} \text{CE}\left(x_{\text{cat}, 0}^i, \hat{p}_\theta(x_{\text{cat}, 0}^i | x_t, t)\right) \right]
-\end{equation}
+\paragraph{Sampling and imputation.}
+Initialize numerical values from a Gaussian scaled by terminal $\sigma$ and categorical columns from masks. At each reverse step, optionally move to a slightly noisier state $\hat t$. Add Gaussian noise with per-column variance $\sigma_i(\hat t)^2-\sigma_i(t)^2$ and remask revealed categories with probability $1-\alpha_j(\hat t)/\alpha_j(t)$. This gives sampled categories another chance to change. Use one denoiser call for the numerical Euler predictor and categorical unmasking. The released sampler uses a second call at eligible nonterminal steps for the numerical Heun correction. It holds the pre-update categorical context fixed for that second call. For imputation the observed context is refreshed at the corresponding noise level. Classifier-free guidance combines an inpainting prediction from the joint model with an unconditional prediction from a smaller target-only model. With strength $\omega$, combine numerical estimates as $(1+\omega)D_{\rm cond}-\omega D_{\rm uncond}$ and combine categorical log scores in the same way before normalization. Guidance changes the sample distribution and may trade coverage for accuracy. The benchmark tests held-out target-column recovery, a specific missingness pattern. \cite[Alg.~2, Sec.~2.5, Apps.~B--D and F]{tabdiff}
 
-\section{Experimental Reproduction}
-We reproduced the benchmark experiments across standard tabular datasets, focusing on the \textbf{Adult} benchmark (32,561 rows, 6 continuous and 9 categorical columns).
+\section{Published evidence and critical assessment}
+\paragraph{Experimental design and findings.}
+The paper evaluates Adult, Default, Shoppers, Magic, Beijing, News, and Diabetes. Its baselines span GANs, VAEs, an autoregressive language model, and diffusion. The authors trained with Adam for 8,000 epochs, batch 4,096, and default 50 sampling steps. Shape uses numerical KS and categorical total variation. Trend compares pairs through numerical correlations and categorical contingency structure. The paper also reports sample fidelity and coverage ($\alpha$-Precision and $\beta$-Recall), logistic detection, real-test XGBoost utility, target imputation, and balanced-split DCR. Appendix F states that the principal tables use repeated sampling from a checkpoint. The reported average Shape/Trend error for learned stochastic TabDiff is 1.17/1.80 versus 1.39/2.29 for fixed deterministic TabDiff. The paper's Adult 25-step result is already close to its 50-step result. Its guided Adult target-imputation AUROC is 0.932 versus 0.925 without guidance. The visualizations inspect marginals, pairwise correlation errors, and convergence. \cite[Sec.~4, Tables 1--5 and 12, Apps.~A and D--F]{tabdiff}
 
-\subsection{Evaluation Metrics}
-\begin{itemize}
-    \item \textbf{Statistical Fidelity:} 1-Wasserstein distance for continuous features; Jensen-Shannon divergence for categorical feature marginals, captured via SDMetrics Column Shape and Trend fidelity scores.
-    \item \textbf{Machine Learning Efficiency (MLE):} Train on Synthetic, Test on Real (TSTR) evaluated using downstream XGBoost, Random Forest, and MLP classifiers (AUC / F1 / RMSE).
-    \item \textbf{Privacy Protection:} Distance to Closest Record (DCR) evaluated on 5th percentile distance to training vs. test sets to verify absence of sample memorization.
-\end{itemize}
+\paragraph{A. Limitations the authors identify.}
+The discussion observes that XGBoost utility can be similar across generators with unequal distributional fidelity. Appendix F identifies room to optimize architecture and sampling latency, and shows that lower step counts trade quality for speed, especially at very low budgets. The paper reports baseline failures and variances separately from its own scores. Its results support empirical performance on the tested datasets and protocols. \cite[Sec.~4.3 and App.~F]{tabdiff}
 
-\subsection{Empirical Reproduction Results}
-Training TabDiff with learnable continuous and categorical schedules for the full 8,000 epochs on an NVIDIA Tesla T4 GPU yielded the metrics in Table \ref{tab:repro_metrics}, compared directly against the published Adult results in the TabDiff paper (Tables 1--3 and 7--10).
+\paragraph{B. Limitations inferred from the design.}
+One scalar exponent per column limits schedule shapes and a shared $t$ couples when columns reveal information. Independent conditional corruption avoids a joint transition matrix, while shifting dependency modeling to the reverse network. Gaussian perturbation in quantile space is cheap and tractable, but the inverse empirical transform and any integer recovery can affect extremes and atoms. Masking discards all category information at once and per-column heads have size proportional to cardinality. Self-attention scales quadratically in column count and the flattened MLP binds the checkpoint to a fixed schema. Denoising cost grows with sampling steps and conditional guidance adds another network. The row-level model has no explicit foreign keys, ordering over rows, or hard domain constraints. Fixed numerical/categorical weighting and normalization encode choices about whose errors matter. DCR tests relative proximity and supplies no formal privacy guarantee. Pairwise averages can hide high-order, rare-group, or conditional errors. \cite{tabdiff,alaa,clava,constraints}
 
-\begin{table}[ht]
-\centering
-\caption{Full 8,000-epoch reproduction metrics on the Adult dataset compared with the TabDiff paper.}
-\label{tab:repro_metrics}
-\begin{tabular}{lccc}
+\paragraph{C. Hypotheses that require evidence.}
+Rare categories may receive too few effective denoising updates. Numerically sparse or heavy-tailed columns may benefit from an explicit atom or tail model. Context-dependent corruption might make dependencies easier to learn or merely encode clean-row information that the sampler cannot recover. Correlated masks could help when blocks are related or erase the most informative context simultaneously. Wider schemas, very small datasets, and shifted or nonrandom missingness could expose weaknesses that the published experiments do not isolate. Use simulated truth, frequency-stratified metrics, and held-out real splits to distinguish these explanations.
+
+\section{Local Adult reproduction}
+The stored run uses a staged 8,000-epoch Adult checkpoint. The archive contains regular and EMA model weights and two generated tables of 32,561 rows. Adult has 48,842 total rows in the paper, including the 16,281-row test set. The authors select the checkpoint with the lowest training loss and report repeated draws. The committed local scores are point estimates at epoch 8,000. \cite[Apps.~A, D and F]{tabdiff}
+\begin{center}
+\begin{tabular}{lrrr}
 \toprule
-\textbf{Metric} & \textbf{TabDiff Paper (Adult)} & \textbf{Our Repro (8k)} & \textbf{Our Repro (8k EMA)} \\
+Metric & Paper & Local epoch 8,000 & Local EMA \\
 \midrule
-Shape Error (\%) $\downarrow$       & $0.63 \pm 0.05$   & \textbf{0.76\%} (99.24\%) & 0.80\% (99.20\%) \\
-Trend Error (\%) $\downarrow$       & $1.49 \pm 0.16$   & \textbf{1.46\%} (98.54\%) & 1.60\% (98.40\%) \\
-Overall Density Score $\uparrow$    & --                & \textbf{98.89\%}          & 98.80\% \\
-Data Validity (\%) $\uparrow$       & 100.0\%           & \textbf{100.0\%}          & \textbf{100.0\%} \\
-MLE (XGBoost AUROC) $\uparrow$      & $0.912 \pm 0.002$ & 0.9135                    & \textbf{0.9138} \\
-MLE (XGBoost Binary F1) $\uparrow$  & --                & 0.6601                    & \textbf{0.6774} \\
-MLE (XGBoost Accuracy) $\uparrow$   & --                & 0.8564                    & \textbf{0.8616} \\
-C2ST (Logistic Detection) $\uparrow$& $0.9950$          & 0.9788                    & \textbf{0.9850} \\
-$\alpha$-Precision (\%) $\uparrow$  & $99.02 \pm 0.20$  & 98.80\%                   & \textbf{99.09\%} \\
-$\beta$-Recall (\%) $\uparrow$      & $51.64 \pm 0.20$  & 54.40\%                   & \textbf{54.81\%} \\
-DCR (2:1 real/test split)           & $50.10\%^*$       & 73.90\%                   & 73.93\% \\
+Shape error (\%) & $0.63\pm0.05$ & 0.76 & 0.80 \\
+Trend error (\%) & $1.49\pm0.16$ & 1.46 & 1.60 \\
+XGBoost AUROC & $0.912\pm0.002$ & 0.9135 & 0.9138 \\
+Logistic detection & 0.9950 & 0.9788 & 0.9850 \\
+$\alpha$-Precision (\%) & 99.02 & 98.80 & 99.09 \\
+$\beta$-Recall (\%) & 51.64 & 54.40 & 54.81 \\
+DCR (\%) & 50.10 & 73.90 & 73.93 \\
 \bottomrule
 \end{tabular}
-\vspace{0.1cm}
-\newline
-\footnotesize{$^*$Note: The paper computes DCR on a 1:1 equal split of the dataset, whereas our evaluation compares against the full 32,561-row training set vs.\ 16,281-row test set (2:1 ratio).}
-\end{table}
-
-\begin{figure}[ht]
+\end{center}
+The authors use SynthCity for $\alpha$/$\beta$, while the local evaluator uses its own approximation. The local DCR compares a 32,561-row reference pool with a 16,281-row test pool. The authors train and evaluate DCR on a separate equal split. Unequal pool sizes change nearest-neighbor opportunities, so the two DCR scores cannot establish a relative privacy result. The small AUROC difference is within the paper's reported sampling variability. The repository's evidence covers Adult unconditional generation. It leaves the other datasets, exact privacy protocol, imputation, and training-seed replication open. \cite[Tables 1--3 and 7--10]{tabdiff}
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=0.85\textwidth]{density_plots.png}
-\caption{Comparison of real vs. generated feature density marginal distributions across all 15 attributes of the Adult dataset at 8,000 epochs, demonstrating high distribution alignment.}
-\label{fig:density}
+\includegraphics[width=.8\linewidth]{density_plots.png}
+\caption{Real and synthetic Adult feature distributions from the archived 8,000-epoch run.}
 \end{figure}
 
-\section{Proposed Extensions and Future Work}
-To address open questions regarding TabDiff's inference speed, cross-column coupling, and performance under extreme imbalance, we outline three extension directions as future work (not yet implemented or benchmarked):
+\input{correction_experiment}
+\appendix
+\input{research_agenda}
 
-\subsection{Extension 1: Accelerated Mixed-Type Predictor-Corrector Sampler (Prototype)}
-Baseline TabDiff requires 50 to 100 neural function evaluations (NFEs). A conceptual prototype in \texttt{extensions/fast\_sampler.py} sketches a 2nd-order Heun solver for numerical features paired with categorical jump updates. Integrating this solver into \texttt{UnifiedCtimeDiffusion} and benchmarking its wall-clock speedup remain future work.
-
-\subsection{Extension 2: Feature Correlation-Coupled Scheduling (Future Work)}
-Rather than assuming independent schedules per feature $\gamma_i(t)$, future work could model feature interdependence by projecting pairwise mutual information into schedule adjustments to improve joint distribution capture.
-
-\subsection{Extension 3: Conditional Synthesis for Severe Class Imbalance (Future Work)}
-Extending TabDiff with class-conditional embeddings and adaptive classifier-free guidance (CFG) scaling to oversample minority classes in skewed tabular datasets is left for future implementation.
-
-\section{Conclusion}
-Our findings confirm that TabDiff provides an effective mixed-type continuous diffusion framework. Our 8,000-epoch reproduction on the Adult dataset closely matches—and on Trend ($1.46\%$ vs.\ $1.49\%$), MLE AUROC ($0.9138$ vs.\ $0.912$), and $\beta$-Recall ($54.81\%$ vs.\ $51.64\%$) matches or slightly exceeds—the published paper metrics, while achieving $100\%$ data validity.
-
-\bibliographystyle{plain}
 \begin{thebibliography}{99}
-\bibitem{shi2024tabdiff}
-J.~Shi, M.~Xu, H.~Hua, H.~Zhang, S.~Ermon, and J.~Leskovec.
-\newblock Tabdiff: A mixed-type diffusion model for tabular data generation.
-\newblock In \emph{ICLR}, 2025.
-\bibitem{kotelnikov2023tabddpm}
-A.~Kotelnikov, D.~Baranchuk, I.~Rubachev, and A.~Babenko.
-\newblock Tabddpm: Modelling tabular data with diffusion models.
-\newblock In \emph{ICML}, 2023.
-\bibitem{zhang2024tabsyn}
-H.~Zhang, J.~Zhang, B.~Sheng, et~al.
-\newblock Mixed-type tabular data synthesis with score-based diffusion in latent space.
-\newblock In \emph{ICLR}, 2024.
+\bibitem{tabdiff} Shi et al. \href{https://proceedings.iclr.cc/paper_files/paper/2025/file/5c882988ce5fac487974ee4f415b96a9-Paper-Conference.pdf}{TabDiff: A Mixed-Type Diffusion Model for Tabular Data Generation}. ICLR, 2025. \href{https://github.com/MinkaiXu/TabDiff}{Official implementation}.
+\bibitem{tabddpm} Kotelnikov et al. \href{https://proceedings.mlr.press/v202/kotelnikov23a.html}{TabDDPM: Modelling Tabular Data with Diffusion Models}. ICML, 2023.
+\bibitem{codi} Lee et al. \href{https://proceedings.mlr.press/v202/lee23i.html}{CoDi: Co-evolving Contrastive Diffusion Models for Mixed-type Tabular Synthesis}. ICML, 2023.
+\bibitem{tabsyn} Zhang et al. \href{https://arxiv.org/abs/2310.09656}{Mixed-Type Tabular Data Synthesis with Score-based Diffusion in Latent Space}. ICLR, 2024.
+\bibitem{edm} Karras et al. \href{https://arxiv.org/abs/2206.00364}{Elucidating the Design Space of Diffusion-Based Generative Models}. NeurIPS, 2022.
+\bibitem{ays} Sabour et al. \href{https://arxiv.org/abs/2404.14507}{Align Your Steps: Optimizing Sampling Schedules in Diffusion Models}. ICML, 2024.
+\bibitem{dpm} Lu et al. \href{https://arxiv.org/abs/2206.00927}{DPM-Solver: A Fast ODE Solver for Diffusion Probabilistic Model Sampling in Around 10 Steps}. NeurIPS, 2022.
+\bibitem{adaptive} Kemperman and Ambrogioni. \href{https://arxiv.org/abs/2610.03034}{Adaptive Second-Order Solvers for Fast Stochastic Diffusion Sampling}. Preprint, 2026.
+\bibitem{nonisotropic} Voleti et al. \href{https://arxiv.org/abs/2210.12254}{Score-based Denoising Diffusion with Non-Isotropic Gaussian Noise Models}. 2022.
+\bibitem{remdm} Wang et al. \href{https://arxiv.org/abs/2503.00307}{Remasking Discrete Diffusion Models with Inference-Time Scaling}. 2025.
+\bibitem{vdm} Kingma et al. \href{https://arxiv.org/abs/2107.00630}{Variational Diffusion Models}. NeurIPS, 2021.
+\bibitem{minsnr} Hang et al. \href{https://arxiv.org/abs/2303.09556}{Efficient Diffusion Training via Min-SNR Weighting Strategy}. ICCV, 2023.
+\bibitem{improvedddpm} Nichol and Dhariwal. \href{https://proceedings.mlr.press/v139/nichol21a.html}{Improved Denoising Diffusion Probabilistic Models}. ICML, 2021.
+\bibitem{mtabgen} Villaizán-Vallelado et al. \href{https://arxiv.org/abs/2407.02549}{Diffusion Models for Tabular Data Imputation and Synthetic Data Generation}. 2024.
+\bibitem{constraints} Stoian et al. \href{https://arxiv.org/abs/2402.04823}{How Realistic Is Your Synthetic Data? Constraining Deep Generative Models for Tabular Data}. ICLR, 2024.
+\bibitem{alaa} Alaa et al. \href{https://proceedings.mlr.press/v162/alaa22a.html}{How Faithful Is Your Synthetic Data?}. ICML, 2022.
+\bibitem{clava} Pang et al. \href{https://arxiv.org/abs/2405.17724}{ClavaDDPM: Multi-relational Data Synthesis with Cluster-guided Diffusion Models}. NeurIPS, 2024.
+\bibitem{softmax} Grave et al. \href{https://proceedings.mlr.press/v70/grave17a.html}{Efficient Softmax Approximation for GPUs}. ICML, 2017.
+\bibitem{d3pm} Austin et al. \href{https://arxiv.org/abs/2107.03006}{Structured Denoising Diffusion Models in Discrete State-Spaces}. NeurIPS, 2021.
 \end{thebibliography}
-
 \end{document}
 

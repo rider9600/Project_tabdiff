@@ -19,6 +19,7 @@ tabdiff_complete_results.zip
 
 **/ckpt/*
 results/**/*.csv
+!results/correction_budget/adult_submission_2026-11-29.csv
 *.pdf
 *.aux
 *.log

@@ -152,7 +152,8 @@ class UnifiedCtimeDiffusion(torch.nn.Module):
         return d_loss.mean(), c_loss.mean()
 
     @torch.no_grad()
-    def sample(self, num_samples):
+    def sample(self, num_samples, *, correction_steps=None):
+        """Draw rows, optionally restricting numerical correction to selected step indices."""
         b = num_samples
         device = self.device
         dtype = torch.float32
@@ -206,6 +207,7 @@ class UnifiedCtimeDiffusion(torch.nn.Module):
                 t[i], t[i-1] if i > 0 else None, t_hat[i],
                 sigma_num_cur[i], sigma_num_next[i], sigma_num_hat[i], 
                 sigma_cat_cur[i], sigma_cat_next[i], sigma_cat_hat[i],
+                use_second_order=correction_steps is None or i in correction_steps,
             )
         
         assert torch.all(z_cat < self.mask_index)
@@ -403,6 +405,7 @@ class UnifiedCtimeDiffusion(torch.nn.Module):
             t_cur, t_next, t_hat,
             sigma_num_cur, sigma_num_next, sigma_num_hat, 
             sigma_cat_cur, sigma_cat_next, sigma_cat_hat, 
+            *, use_second_order=True,
         ):
         """
         i = T-1,...,0
@@ -468,7 +471,7 @@ class UnifiedCtimeDiffusion(torch.nn.Module):
             x_cat_next, q_xs = self._mdlm_update(logits, x_cat_hat, alpha_t, alpha_s)
         
         # Apply 2nd order correction.
-        if self.sampler_params['second_order_correction']:
+        if use_second_order and self.sampler_params['second_order_correction']:
             if i > 0:
                 x_cat_hat_oh = self.to_one_hot(x_cat_hat).to(x_num_next.dtype) if has_cat else x_cat_hat
                 denoised, raw_logits = self._denoise_fn(
@@ -594,4 +597,3 @@ class UnifiedCtimeDiffusion(torch.nn.Module):
         
         sample = torch.cat([z_norm, z_cat], dim=1).cpu()
         return sample
-    

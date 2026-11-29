@@ -1,188 +1,75 @@
-# TabDiff: Reproduction, Algorithmic Extensions, and Evaluation
-> **Course Project:** Diffusion and Flow Matching Generative AI (DFMGAI)  
-> **Topic:** TabDiff: A Mixed-Type Diffusion Model for Tabular Data Generation (ICLR 2025)  
-> **Team:** Project Group  
+# TabDiff course project
 
----
+This project reproduces the Adult unconditional synthesis benchmark from [TabDiff (ICLR 2025)](https://proceedings.iclr.cc/paper_files/paper/2025/file/5c882988ce5fac487974ee4f415b96a9-Paper-Conference.pdf) and tests an inference-only extension that budgets numerical corrector calls. The original implementation is documented in [the upstream README](baseline_tabdiff/README_ORIGINAL.md).
 
-## 📌 Executive Summary
+## Results and deliverables
 
-This repository hosts our final course project for **DFMGAI**. We focus on **TabDiff** ([ICLR 2025 paper](https://arxiv.org/abs/2410.20626)), a continuous-time mixed-type diffusion framework designed to model continuous and categorical tabular features within a unified architecture.
+- [Adult 8,000-epoch results](results/adult_8000/all_results.json) contain the regular and EMA checkpoint metrics. The regular model reaches 0.76% Shape error, 1.46% Trend error, and 0.9135 XGBoost AUROC. The local DCR and custom alpha/beta results use different evaluation protocols from the paper.
+- [Corrector-budget experiment](report/correction_experiment.tex) reduces denoiser calls from 99 to 75 on a three-seed Adult CPU pilot. Mean Shape error is 1.62% for both policies, and Trend error is 3.43% for the extension versus 3.39% for the original. [Raw runs and summaries](results/correction_budget/adult.json) include both matched-call controls, configuration, software versions, checkpoint hash, and timings.
+- [Course report](report/main.tex) covers the paper, critical analysis, reproduction and extension. Its [research agenda](report/research_agenda.tex) compares ten directions, shortlists five, and develops the best course-project candidate into a proposal.
+- [LaTeX presentation](presentation/presentation.tex) follows sections (a)–(i) and includes a 30-minute allocation.
 
-Our project delivers three core contributions:
-1. **Paper Reproduction:** Systematic reproduction of baseline TabDiff results on the **Adult** benchmark dataset (8,000 epochs on Tesla T4 GPU), evaluated via fidelity (Shape, Trend, $\alpha$-Precision, $\beta$-Recall, C2ST), downstream ML efficiency (MLE / TSTR), and privacy protection (DCR).
-2. **Proposed Extensions (Conceptual / Future Work):**
-   - ⚡ **Fast Mixed-Type Sampling:** Conceptual 2nd-order predictor-corrector prototype in `extensions/fast_sampler.py` (not yet integrated or benchmarked).
-   - 🎯 **Feature-Correlation Coupling & Imbalanced Synthesis:** Proposed future work directions (not yet implemented).
-3. **Academic Deliverables:**
-   - 📊 **LaTeX Presentation:** A 30-minute evaluation presentation in LaTeX Beamer (`presentation/presentation.tex`) adhering to the mandatory sections **(a)** through **(i)**.
-   - 📝 **Project Report:** A comprehensive project report in LaTeX (`report/main.tex`).
+## Download the saved Adult run
 
----
+Use the `naveen` branch. Get `tabdiff_complete_results.zip` from the project team, or download it from [GitHub Releases](https://github.com/rider9600/Project_tabdiff/releases) once it has been uploaded there. If the ZIP is already in your project folder, use that copy.
 
-## 📂 Repository Structure
+Extract the ZIP into a separate folder. Copy the extracted `ckpt/` and `result/` folders into `baseline_tabdiff/tabdiff/`. The archive also contains Python files, so copy only those two folders.
 
-To ensure maximum transparency for course professors and evaluators, the repository strictly demarcates the **original author codebase** from **our contributions**:
+| Files you need | Expected location |
+| --- | --- |
+| Saved model and its configuration | `baseline_tabdiff/tabdiff/ckpt/adult/learnable_schedule/model_8000.pt` and `config.pkl` in the same folder |
+| Regular model's generated rows | `baseline_tabdiff/tabdiff/result/adult/learnable_schedule/8000/samples.csv` |
+| EMA model's generated rows | `baseline_tabdiff/tabdiff/result/adult/learnable_schedule/8000/ema/samples.csv` |
 
-```
-Project_tabdiff/
-├── README.md                      # [THIS FILE] Master project guide for evaluators
-│
-├── baseline_tabdiff/              # ORIGINAL PAPER CODEBASE (untouched baseline)
-│   ├── data/                      # Dataset specifications and column metadata
-│   ├── eval/                      # Author evaluation scripts (Fidelity, MLE, DCR)
-│   ├── images/                    # Paper illustrations and schematics
-│   ├── src/                       # Data loaders, environment config, utilities
-│   ├── tabdiff/                   # TabDiff core architecture, schedules, trainer
-│   ├── download_dataset.py        # Dataset downloader
-│   ├── process_dataset.py         # Tabular pre-processing pipeline
-│   ├── main.py                    # Original training entrypoint
-│   ├── tabdiff.yaml               # Conda environment specifications
-│   └── README_ORIGINAL.md         # Original author README
-│
-├── extensions/                    # PROPOSED EXTENSIONS (CONCEPTUAL PROTOTYPES)
-│   └── fast_sampler.py            # Prototype 2nd-order sampler (not yet integrated/benchmarked)
-│
-├── experiments/                   # REPRODUCTION & EVALUATION SCRIPTS
-│   ├── eval_adult_full.py         # Full Adult evaluation suite (Shape, Trend, MLE, C2ST, alpha/beta, DCR)
-│   └── TabDiff_Colab_Reproduction.ipynb # Colab / Kaggle reproduction notebook
-│
-├── results/                       # EXPERIMENTAL RESULTS & LOGS
-│   ├── reproduction_logs/         # Raw logs from paper reproduction
-│   └── efficiency_comparison/     # Speedup and quality trade-off tables
-│
-├── report/                        # PROJECT REPORT (LaTeX source)
-│   └── main.tex                   # Complete project report with paper summary,
-│                                  # reproduction results, and extensions
-│
-└── presentation/                  # FINAL EVALUATION SLIDES (LaTeX Beamer)
-    └── presentation.tex           # Mandatory 30-min Beamer deck adhering to (a)-(i)
+The original ZIP has SHA-256 checksum `a4a1c25abf771b943fe97d715b197bc83ca5a27c40a0ff13ed5251fe3cfad454`.
+
+## Run the evaluation if needed
+
+The saved results are linked above. To evaluate the saved model or the generated rows, follow the [environment setup](baseline_tabdiff/README_ORIGINAL.md#environment-setup) and prepare the real Adult data. Run these commands from the repository root after activating the environment.
+
+```powershell
+Push-Location baseline_tabdiff
+python -c "from download_dataset import download_from_uci; download_from_uci('adult')"
+python process_dataset.py --dataname adult
+Pop-Location
 ```
 
----
+To run a new sampler comparison and save it separately from the reference results, use
 
-## 🔬 Paper Overview: Problem, Gaps & TabDiff Formulation
-
-### 1. Problem Statement & Motivation
-Tabular datasets power mission-critical applications (credit scoring, medical diagnostics, fraud detection). Synthesizing high-quality tabular data enables data sharing while preserving privacy and addressing extreme sample scarcity.
-
-### 2. Gaps Addressed by TabDiff
-- **Latent Continuous Models (e.g. TabSyn):** Suffer from quantization collapse and decoding loss when mapping discrete categories to continuous latent vectors.
-- **Disjoint Continuous + Discrete Models (e.g. TabDDPM):** Suffer from unsynchronized time schedules and compounding discrete classification errors.
-- **Uniform Schedules:** Fail to account for massive variance in column entropy and scale across tabular features.
-
-### 3. TabDiff Core Contributions
-- **Joint continuous-time framework:** Integrates VP-SDE for continuous features and categorical jump processes for discrete tokens directly in data space.
-- **Feature-wise learnable schedules:** $\gamma_i(t) = \text{Softplus}(w_i t + b_i)$ learns optimal per-column diffusion rates.
-- **Mixed-type stochastic sampler:** Uses stochastic churn to rectify discrete decoding mistakes.
-
----
-
-## ⚡ Proposed Extensions & Future Work
-
-> **Note:** The extensions below are proposed design directions and are **not implemented/benchmarked** in the current codebase.
-
-| Extension | Focus | Proposed Idea | Status |
-| :--- | :--- | :--- | :--- |
-| **Fast Mixed-Type Sampler** | Efficiency | 2nd-order Heun solver on numericals + dynamic discrete lookahead (`extensions/fast_sampler.py`) | Conceptual prototype (not integrated) |
-| **Coupled Noise Scheduling** | Quality | Mutual-information informed cross-column noise coupling | Future work (not implemented) |
-| **Imbalanced Class Synthesis** | Application | CFG guidance temperature scaling for rare minority classes | Future work (not implemented) |
-
----
-
-## 📊 Experimental Results Summary
-
-### Adult Dataset Reproduction (8,000 Epochs) vs. TabDiff Paper
-
-| Metric | TabDiff Paper (Adult) | Our Repro (8k) | Our Repro (8k EMA) |
-| :--- | :---: | :---: | :---: |
-| **Shape Error (%) $\downarrow$** | $0.63 \pm 0.05$ | **0.76%** (99.24%) | 0.80% (99.20%) |
-| **Trend Error (%) $\downarrow$** | $1.49 \pm 0.16$ | **1.46%** (98.54%) | 1.60% (98.40%) |
-| **Overall Density Score $\uparrow$** | -- | **98.89%** | 98.80% |
-| **Data Validity (%) $\uparrow$** | 100.0% | **100.0%** | **100.0%** |
-| **MLE (XGBoost AUROC) $\uparrow$** | $0.912 \pm 0.002$ | 0.9135 | **0.9138** |
-| **MLE (XGBoost Binary F1) $\uparrow$** | -- | 0.6601 | **0.6774** |
-| **MLE (XGBoost Accuracy) $\uparrow$** | -- | 0.8564 | **0.8616** |
-| **C2ST (Logistic Detection) $\uparrow$** | 0.9950 | 0.9788 | **0.9850** |
-| **$\alpha$-Precision (%) $\uparrow$** | $99.02 \pm 0.20$ | 98.80% | **99.09%** |
-| **$\beta$-Recall (%) $\uparrow$** | $51.64 \pm 0.20$ | 54.40% | **54.81%** |
-| **DCR (2:1 real/test split)** | $50.10\%$ (1:1 split) | 73.90% | 73.93% |
-
-Full raw output is saved in [`results/adult_8000/all_results.json`](results/adult_8000/all_results.json).
-
----
-
-## 🚀 Getting Started & Reproduction Guide
-
-### 1. Environment Setup
-```bash
-# Clone the repository
-git clone https://github.com/rider9600/Project_tabdiff.git
-cd Project_tabdiff
-
-# Create the conda environment
-conda env create -f baseline_tabdiff/tabdiff.yaml
-conda activate tabdiff
+```powershell
+python experiments/benchmark_correction.py --samples 2048 --batch-size 2048 --threads 4 --seeds 17 29 43 --output workspace/correction_budget/adult.json
 ```
 
-### 2. Download and Preprocess Datasets
-```bash
-# Download benchmark datasets
-python baseline_tabdiff/download_dataset.py
+To refresh the Adult metrics from the two saved sample files, use
 
-# Preprocess dataset (e.g. Adult dataset)
-python baseline_tabdiff/process_dataset.py adult
-```
-
-### 3. Run Baseline Training & Reproduction
-```bash
-# Train baseline TabDiff model
-python baseline_tabdiff/main.py --dataname adult --method tabdiff
-```
-
-### 4. Run Full Adult Evaluation
-```bash
-# Evaluate Shape, Trend, MLE, C2ST, alpha-Precision, beta-Recall, and DCR
+```powershell
 python experiments/eval_adult_full.py
 ```
 
----
+The benchmark runs full Heun at 50, 38 and 25 steps, Euler at 50 steps, and four 25-corrector policies on the 50-step grid. It saves a JSON manifest and a per-run CSV together, including failed draws. Use a fresh output path for each invocation. The random policy uses one fixed mask chosen independently of the sampling seeds with `--placement-seed`. Trend is reported both with the installed SDMetrics defaults and with pair filtering disabled.
 
-## 🎓 Mandatory Evaluation Presentation Structure
+The seeded submission comparison can be rerun on CPU with:
 
-The final 30-minute evaluation presentation is provided in LaTeX Beamer under [`presentation/presentation.tex`](presentation/presentation.tex). It strictly follows the mandatory nine-part syllabus:
-
-- **(a) Problem Statement and Motivation:** Slides 3–4
-- **(b) Gaps Addressed:** Slide 5
-- **(c) Problem Formulation:** Slide 6
-- **(d) Algorithm:** Slide 7
-- **(e) Theory:** Slide 8
-- **(f) Experiments & Reproduction:** Slide 9
-- **(g) Extensions Done as Part of the Project:** Slide 10
-- **(h) New Results and Algorithms:** Slide 11
-- **(i) New Experimental Results:** Slide 12
-
-To compile the presentation:
-```bash
-cd presentation
-pdflatex presentation.tex
+```powershell
+python experiments/benchmark_correction.py --samples 2048 --batch-size 2048 --threads 4 --seeds 101 202 303 --placement-seed 1701 --device cpu --output workspace/correction_budget/adult_submission_rerun.json
 ```
 
----
+The benchmark accepts `--device cuda:0` for GPU runs. The stored-sample evaluator writes `results/adult_8000/all_results.json`.
 
-## 📄 Final Project Report
+## Analyze T-Drive on authorized storage
 
-The complete report source is available in [`report/main.tex`](report/main.tex). It contains the paper summary, reproduction methodology, theoretical derivations, and extended empirical benchmarks.
+The cardinality evaluator uses the published validity and Markov functions from an `Abhay` checkout. Run it in the T-Drive environment with access to the private reference and sample files. It writes aggregate metrics and leaves the inputs in place.
 
-To compile the report:
-```bash
-cd report
-pdflatex main.tex
+```text
+python experiments/analyze_tdrive_cardinality.py --roadtx-src path/to/Abhay/src --data-dir path/to/data_clean/tabdiff/tdrive_k300 --samples-dir path/to/out/sample/tdrive_k300/e2000 --output workspace/tdrive_cardinality.json
 ```
 
----
+The reference directory must contain `train.csv`, `test.csv`, `transactions.parquet` and `edges.csv`. The sample directory must contain the `default`, `random0.1` and `graph0.1` tables for epoch 750 and seeds 10–12 as CSV or compressed CSV. The evaluator regenerates the Markov reference with its original seeds 0–2. It reports where deletion cannot attain the target cardinality and how much of the held-out reference is covered by each standardized comparison. Follow the [T-Drive data restrictions](https://github.com/rider9600/Project_tabdiff/blob/956c1ec/DATA.md#L3-L13) when sharing any outputs.
 
-## 👥 Contributors
-- **Course:** Diffusion & Flow Matching Generative AI (DFMGAI)
-- **Repository:** [https://github.com/rider9600/Project_tabdiff](https://github.com/rider9600/Project_tabdiff)
+## Training on Colab
 
+The [staged notebooks](experiments/stages) and [auto-resume notebook](experiments/TabDiff_Colab_AutoResume.ipynb) use saved model weights to continue training in stages. Each new session starts with a fresh optimizer. The final notebook cells export the run and let you enable a new sampler comparison when you need one.
+
+## Compile the LaTeX deliverables
+
+From `report/`, run `pdflatex -interaction=nonstopmode -halt-on-error main.tex` twice. From `presentation/`, run the same command with `presentation.tex` twice. The sources reference the committed figure and shared experiment table through relative paths.
