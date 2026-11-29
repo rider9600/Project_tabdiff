@@ -28,3 +28,25 @@ results/**/*.csv
 *.toc
 *.synctex.gz
 *.zip
+!docs/paper/*.pdf
+
+# Paywalled reference papers: keep local only, never push
+docs/references/
+
+# Project data and outputs: never in git (rules/05)
+data_raw/
+data_clean/
+out/
+runs/
+*.pt
+*.ckpt
+.venv/
+
+# Our T-Drive datasets inside the TabDiff tree (data licence: never commit)
+baseline_tabdiff/data/Info/tdrive*.json
+baseline_tabdiff/data/Info/smoke*.json
+.venv*/
+
+# DiffTraj pre-trained weights (downloaded on Ada, not versioned)
+external/DiffTraj/*.pt
+external/DiffTraj/*.npy

@@ -3,6 +3,14 @@
 > **Topic:** TabDiff: A Mixed-Type Diffusion Model for Tabular Data Generation (ICLR 2025)  
 > **Team:** Project Group  
 
+## Where the work is
+
+| Part | Location |
+|---|---|
+| TabDiff reproduction on Adult (8,000 epochs; Shape, Trend, MLE, C2ST, alpha/beta, DCR) | `experiments/eval_adult_full.py`, `results/adult_8000/`, `report/`, `presentation/` |
+| TabDiff on road-traversal transactions (T-Drive, Beijing) with a graph-aware sampler: plan, code, results | `docs/project_plan.md`, `src/roadtx/`, `scripts/`, `ada/`, `docs/results_tdrive.md`, `results/tdrive_k300/` |
+| Final report and presentation for the T-Drive project (sections a-i) | `docs/report/main.tex`, `docs/presentations/Final_Presentation.pptx` |
+
 ---
 
 ## 📌 Executive Summary
