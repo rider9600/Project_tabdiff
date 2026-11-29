@@ -1,0 +1,1158 @@
+{
+ "name": "tdrive_k300",
+ "min_count_train": 423,
+ "min_count_rule": "median",
+ "rows_train": 29378,
+ "rows_test": 8761,
+ "queries": [
+  [
+   528593349,
+   1351272678
+  ],
+  [
+   528593349,
+   1351272682
+  ],
+  [
+   528593349,
+   9981930330
+  ],
+  [
+   1634509681,
+   1351272678
+  ],
+  [
+   1634509681,
+   1351272682
+  ],
+  [
+   1634509681,
+   9981930330
+  ],
+  [
+   1634854149,
+   1351272678
+  ],
+  [
+   1634854149,
+   9981930330
+  ],
+  [
+   1859897254,
+   1351272678
+  ],
+  [
+   1859897254,
+   1351272682
+  ],
+  [
+   1859897254,
+   9981930330
+  ],
+  [
+   2351365811,
+   1351272678
+  ],
+  [
+   2351365811,
+   1351272682
+  ],
+  [
+   2351365811,
+   9981930330
+  ],
+  [
+   8100926605,
+   1351272678
+  ],
+  [
+   8100926605,
+   1351272682
+  ],
+  [
+   8100926605,
+   9981930330
+  ],
+  [
+   10676744427,
+   1351272678
+  ],
+  [
+   10676744427,
+   1351272682
+  ],
+  [
+   10676744427,
+   9981930330
+  ],
+  [
+   10676744430,
+   1351272678
+  ],
+  [
+   10676744430,
+   1351272682
+  ],
+  [
+   10676744430,
+   9981930330
+  ],
+  [
+   10676744431,
+   1351272678
+  ],
+  [
+   10676744431,
+   1351272682
+  ],
+  [
+   10676744431,
+   9981930330
+  ]
+ ],
+ "methods": {
+  "real_test": [
+   {
+    "trips": {
+     "share_valid": 1.0,
+     "share_gap": 0.0,
+     "share_branch": 0.0,
+     "share_cycle": 0.0,
+     "share_empty": 0.0,
+     "rows": 8761,
+     "segments_per_row_mean": 4.257,
+     "length_km_mean_abs_error": 0.0
+    },
+    "busy_roads": {
+     "spearman_segment_use": 0.8715,
+     "top10_overlap": 0.8,
+     "top25_overlap": 0.8,
+     "top50_overlap": 0.78
+    },
+    "patterns": {
+     "min_count": 126,
+     "multi_itemsets_real": 221,
+     "multi_itemsets_syn": 183,
+     "jaccard_multi_itemsets": 0.6032,
+     "recall_real_itemsets": 0.6878,
+     "support_mean_abs_error_common": 0.00127,
+     "maximal_real": 62,
+     "maximal_syn": 53,
+     "contiguity_maximal_real": 0.9839,
+     "contiguity_maximal_syn": 1.0
+    },
+    "popular_paths": {
+     "queries": 26,
+     "kendall_tau_mean": NaN,
+     "queries_with_tau": 0,
+     "queries_all_zero_real": 26,
+     "precision_at_3_mean": 1.0,
+     "kendall_tau_mean_no_minf": 0.9231,
+     "queries_with_tau_no_minf": 26,
+     "queries_all_zero_real_no_minf": 0,
+     "precision_at_3_mean_no_minf": 1.0
+    },
+    "privacy": {
+     "exact_copy_share": 0.9874,
+     "dcr_closer_to_train_share": 0.0,
+     "dcr_ties_share": 0.9634
+    }
+   }
+  ],
+  "independent": [
+   {
+    "trips": {
+     "share_valid": 0.059,
+     "share_gap": 0.9195,
+     "share_branch": 0.0059,
+     "share_cycle": 0.0,
+     "share_empty": 0.0155,
+     "rows": 8761,
+     "segments_per_row_mean": 4.266,
+     "length_km_mean_abs_error": 0.0
+    },
+    "busy_roads": {
+     "spearman_segment_use": 0.9158,
+     "top10_overlap": 0.9,
+     "top25_overlap": 0.8,
+     "top50_overlap": 0.84
+    },
+    "patterns": {
+     "min_count": 126,
+     "multi_itemsets_real": 221,
+     "multi_itemsets_syn": 0,
+     "jaccard_multi_itemsets": 0.0,
+     "recall_real_itemsets": 0.0,
+     "support_mean_abs_error_common": NaN,
+     "maximal_real": 62,
+     "maximal_syn": 0,
+     "contiguity_maximal_real": 0.9839,
+     "contiguity_maximal_syn": NaN
+    },
+    "popular_paths": {
+     "queries": 26,
+     "kendall_tau_mean": NaN,
+     "queries_with_tau": 0,
+     "queries_all_zero_real": 26,
+     "precision_at_3_mean": 1.0,
+     "kendall_tau_mean_no_minf": 0.5,
+     "queries_with_tau_no_minf": 26,
+     "queries_all_zero_real_no_minf": 0,
+     "precision_at_3_mean_no_minf": 1.0
+    },
+    "privacy": {
+     "exact_copy_share": 0.0006,
+     "dcr_closer_to_train_share": 0.0202,
+     "dcr_ties_share": 0.9602
+    }
+   },
+   {
+    "trips": {
+     "share_valid": 0.0566,
+     "share_gap": 0.9255,
+     "share_branch": 0.006,
+     "share_cycle": 0.0,
+     "share_empty": 0.0119,
+     "rows": 8761,
+     "segments_per_row_mean": 4.299,
+     "length_km_mean_abs_error": 0.0
+    },
+    "busy_roads": {
+     "spearman_segment_use": 0.9187,
+     "top10_overlap": 0.7,
+     "top25_overlap": 0.88,
+     "top50_overlap": 0.78
+    },
+    "patterns": {
+     "min_count": 126,
+     "multi_itemsets_real": 221,
+     "multi_itemsets_syn": 0,
+     "jaccard_multi_itemsets": 0.0,
+     "recall_real_itemsets": 0.0,
+     "support_mean_abs_error_common": NaN,
+     "maximal_real": 62,
+     "maximal_syn": 0,
+     "contiguity_maximal_real": 0.9839,
+     "contiguity_maximal_syn": NaN
+    },
+    "popular_paths": {
+     "queries": 26,
+     "kendall_tau_mean": NaN,
+     "queries_with_tau": 0,
+     "queries_all_zero_real": 26,
+     "precision_at_3_mean": 1.0,
+     "kendall_tau_mean_no_minf": 0.5,
+     "queries_with_tau_no_minf": 26,
+     "queries_all_zero_real_no_minf": 0,
+     "precision_at_3_mean_no_minf": 1.0
+    },
+    "privacy": {
+     "exact_copy_share": 0.0008,
+     "dcr_closer_to_train_share": 0.0166,
+     "dcr_ties_share": 0.9616
+    }
+   },
+   {
+    "trips": {
+     "share_valid": 0.0592,
+     "share_gap": 0.9214,
+     "share_branch": 0.0073,
+     "share_cycle": 0.0,
+     "share_empty": 0.0121,
+     "rows": 8761,
+     "segments_per_row_mean": 4.268,
+     "length_km_mean_abs_error": 0.0
+    },
+    "busy_roads": {
+     "spearman_segment_use": 0.9003,
+     "top10_overlap": 0.8,
+     "top25_overlap": 0.8,
+     "top50_overlap": 0.76
+    },
+    "patterns": {
+     "min_count": 126,
+     "multi_itemsets_real": 221,
+     "multi_itemsets_syn": 0,
+     "jaccard_multi_itemsets": 0.0,
+     "recall_real_itemsets": 0.0,
+     "support_mean_abs_error_common": NaN,
+     "maximal_real": 62,
+     "maximal_syn": 0,
+     "contiguity_maximal_real": 0.9839,
+     "contiguity_maximal_syn": NaN
+    },
+    "popular_paths": {
+     "queries": 26,
+     "kendall_tau_mean": NaN,
+     "queries_with_tau": 0,
+     "queries_all_zero_real": 26,
+     "precision_at_3_mean": 1.0,
+     "kendall_tau_mean_no_minf": 0.5,
+     "queries_with_tau_no_minf": 26,
+     "queries_all_zero_real_no_minf": 0,
+     "precision_at_3_mean_no_minf": 1.0
+    },
+    "privacy": {
+     "exact_copy_share": 0.0004,
+     "dcr_closer_to_train_share": 0.0172,
+     "dcr_ties_share": 0.9584
+    }
+   }
+  ],
+  "markov": [
+   {
+    "trips": {
+     "share_valid": 1.0,
+     "share_gap": 0.0,
+     "share_branch": 0.0,
+     "share_cycle": 0.0,
+     "share_empty": 0.0,
+     "rows": 8761,
+     "segments_per_row_mean": 4.313,
+     "length_km_mean_abs_error": 0.0
+    },
+    "busy_roads": {
+     "spearman_segment_use": 0.9106,
+     "top10_overlap": 0.9,
+     "top25_overlap": 0.84,
+     "top50_overlap": 0.84
+    },
+    "patterns": {
+     "min_count": 126,
+     "multi_itemsets_real": 221,
+     "multi_itemsets_syn": 272,
+     "jaccard_multi_itemsets": 0.5801,
+     "recall_real_itemsets": 0.819,
+     "support_mean_abs_error_common": 0.00097,
+     "maximal_real": 62,
+     "maximal_syn": 56,
+     "contiguity_maximal_real": 0.9839,
+     "contiguity_maximal_syn": 1.0
+    },
+    "popular_paths": {
+     "queries": 26,
+     "kendall_tau_mean": NaN,
+     "queries_with_tau": 0,
+     "queries_all_zero_real": 26,
+     "precision_at_3_mean": 1.0,
+     "kendall_tau_mean_no_minf": 0.5,
+     "queries_with_tau_no_minf": 26,
+     "queries_all_zero_real_no_minf": 0,
+     "precision_at_3_mean_no_minf": 1.0
+    },
+    "privacy": {
+     "exact_copy_share": 0.9292,
+     "dcr_closer_to_train_share": 0.0294,
+     "dcr_ties_share": 0.9436
+    }
+   },
+   {
+    "trips": {
+     "share_valid": 1.0,
+     "share_gap": 0.0,
+     "share_branch": 0.0,
+     "share_cycle": 0.0,
+     "share_empty": 0.0,
+     "rows": 8761,
+     "segments_per_row_mean": 4.348,
+     "length_km_mean_abs_error": 0.0
+    },
+    "busy_roads": {
+     "spearman_segment_use": 0.93,
+     "top10_overlap": 0.7,
+     "top25_overlap": 0.88,
+     "top50_overlap": 0.8
+    },
+    "patterns": {
+     "min_count": 126,
+     "multi_itemsets_real": 221,
+     "multi_itemsets_syn": 447,
+     "jaccard_multi_itemsets": 0.3745,
+     "recall_real_itemsets": 0.8235,
+     "support_mean_abs_error_common": 0.00133,
+     "maximal_real": 62,
+     "maximal_syn": 71,
+     "contiguity_maximal_real": 0.9839,
+     "contiguity_maximal_syn": 0.831
+    },
+    "popular_paths": {
+     "queries": 26,
+     "kendall_tau_mean": NaN,
+     "queries_with_tau": 0,
+     "queries_all_zero_real": 26,
+     "precision_at_3_mean": 1.0,
+     "kendall_tau_mean_no_minf": 0.8718,
+     "queries_with_tau_no_minf": 26,
+     "queries_all_zero_real_no_minf": 0,
+     "precision_at_3_mean_no_minf": 1.0
+    },
+    "privacy": {
+     "exact_copy_share": 0.9292,
+     "dcr_closer_to_train_share": 0.0298,
+     "dcr_ties_share": 0.949
+    }
+   },
+   {
+    "trips": {
+     "share_valid": 1.0,
+     "share_gap": 0.0,
+     "share_branch": 0.0,
+     "share_cycle": 0.0,
+     "share_empty": 0.0,
+     "rows": 8761,
+     "segments_per_row_mean": 4.254,
+     "length_km_mean_abs_error": 0.0
+    },
+    "busy_roads": {
+     "spearman_segment_use": 0.9331,
+     "top10_overlap": 0.8,
+     "top25_overlap": 0.84,
+     "top50_overlap": 0.88
+    },
+    "patterns": {
+     "min_count": 126,
+     "multi_itemsets_real": 221,
+     "multi_itemsets_syn": 230,
+     "jaccard_multi_itemsets": 0.5714,
+     "recall_real_itemsets": 0.7421,
+     "support_mean_abs_error_common": 0.00114,
+     "maximal_real": 62,
+     "maximal_syn": 56,
+     "contiguity_maximal_real": 0.9839,
+     "contiguity_maximal_syn": 0.9821
+    },
+    "popular_paths": {
+     "queries": 26,
+     "kendall_tau_mean": NaN,
+     "queries_with_tau": 0,
+     "queries_all_zero_real": 26,
+     "precision_at_3_mean": 1.0,
+     "kendall_tau_mean_no_minf": 0.8462,
+     "queries_with_tau_no_minf": 26,
+     "queries_all_zero_real_no_minf": 0,
+     "precision_at_3_mean_no_minf": 1.0
+    },
+    "privacy": {
+     "exact_copy_share": 0.9242,
+     "dcr_closer_to_train_share": 0.0286,
+     "dcr_ties_share": 0.9506
+    }
+   }
+  ],
+  "default_s10": [
+   {
+    "trips": {
+     "share_valid": 0.6066,
+     "share_gap": 0.3727,
+     "share_branch": 0.0167,
+     "share_cycle": 0.0001,
+     "share_empty": 0.004,
+     "rows": 8761,
+     "segments_per_row_mean": 3.924,
+     "length_km_mean_abs_error": 0.103
+    },
+    "busy_roads": {
+     "spearman_segment_use": 0.8089,
+     "top10_overlap": 0.3,
+     "top25_overlap": 0.52,
+     "top50_overlap": 0.56
+    },
+    "patterns": {
+     "min_count": 126,
+     "multi_itemsets_real": 221,
+     "multi_itemsets_syn": 135,
+     "jaccard_multi_itemsets": 0.092,
+     "recall_real_itemsets": 0.1357,
+     "support_mean_abs_error_common": 0.00411,
+     "maximal_real": 62,
+     "maximal_syn": 70,
+     "contiguity_maximal_real": 0.9839,
+     "contiguity_maximal_syn": 0.3286
+    },
+    "popular_paths": {
+     "queries": 26,
+     "kendall_tau_mean": NaN,
+     "queries_with_tau": 0,
+     "queries_all_zero_real": 26,
+     "precision_at_3_mean": 1.0,
+     "kendall_tau_mean_no_minf": 0.8462,
+     "queries_with_tau_no_minf": 26,
+     "queries_all_zero_real_no_minf": 0,
+     "precision_at_3_mean_no_minf": 1.0
+    },
+    "privacy": {
+     "exact_copy_share": 0.4746,
+     "dcr_closer_to_train_share": 0.0344,
+     "dcr_ties_share": 0.9322
+    }
+   }
+  ],
+  "graph0.1_s10": [
+   {
+    "trips": {
+     "share_valid": 0.8733,
+     "share_gap": 0.1161,
+     "share_branch": 0.0032,
+     "share_cycle": 0.0003,
+     "share_empty": 0.0071,
+     "rows": 8761,
+     "segments_per_row_mean": 2.576,
+     "length_km_mean_abs_error": 0.0912
+    },
+    "busy_roads": {
+     "spearman_segment_use": 0.5192,
+     "top10_overlap": 0.2,
+     "top25_overlap": 0.2,
+     "top50_overlap": 0.38
+    },
+    "patterns": {
+     "min_count": 126,
+     "multi_itemsets_real": 221,
+     "multi_itemsets_syn": 5,
+     "jaccard_multi_itemsets": 0.0226,
+     "recall_real_itemsets": 0.0226,
+     "support_mean_abs_error_common": 0.00235,
+     "maximal_real": 62,
+     "maximal_syn": 5,
+     "contiguity_maximal_real": 0.9839,
+     "contiguity_maximal_syn": 1.0
+    },
+    "popular_paths": {
+     "queries": 26,
+     "kendall_tau_mean": NaN,
+     "queries_with_tau": 0,
+     "queries_all_zero_real": 26,
+     "precision_at_3_mean": 1.0,
+     "kendall_tau_mean_no_minf": 0.5,
+     "queries_with_tau_no_minf": 26,
+     "queries_all_zero_real_no_minf": 0,
+     "precision_at_3_mean_no_minf": 1.0
+    },
+    "privacy": {
+     "exact_copy_share": 0.6354,
+     "dcr_closer_to_train_share": 0.035,
+     "dcr_ties_share": 0.9268
+    }
+   }
+  ],
+  "random0.1_s10": [
+   {
+    "trips": {
+     "share_valid": 0.6309,
+     "share_gap": 0.347,
+     "share_branch": 0.0188,
+     "share_cycle": 0.0,
+     "share_empty": 0.0033,
+     "rows": 8761,
+     "segments_per_row_mean": 3.877,
+     "length_km_mean_abs_error": 0.1042
+    },
+    "busy_roads": {
+     "spearman_segment_use": 0.8014,
+     "top10_overlap": 0.4,
+     "top25_overlap": 0.52,
+     "top50_overlap": 0.5
+    },
+    "patterns": {
+     "min_count": 126,
+     "multi_itemsets_real": 221,
+     "multi_itemsets_syn": 88,
+     "jaccard_multi_itemsets": 0.1155,
+     "recall_real_itemsets": 0.1448,
+     "support_mean_abs_error_common": 0.00261,
+     "maximal_real": 62,
+     "maximal_syn": 61,
+     "contiguity_maximal_real": 0.9839,
+     "contiguity_maximal_syn": 0.4426
+    },
+    "popular_paths": {
+     "queries": 26,
+     "kendall_tau_mean": NaN,
+     "queries_with_tau": 0,
+     "queries_all_zero_real": 26,
+     "precision_at_3_mean": 1.0,
+     "kendall_tau_mean_no_minf": 0.8462,
+     "queries_with_tau_no_minf": 26,
+     "queries_all_zero_real_no_minf": 0,
+     "precision_at_3_mean_no_minf": 1.0
+    },
+    "privacy": {
+     "exact_copy_share": 0.496,
+     "dcr_closer_to_train_share": 0.037,
+     "dcr_ties_share": 0.9236
+    }
+   }
+  ],
+  "difftraj_ft_s10": [
+   {
+    "trips": {
+     "share_valid": 0.8377,
+     "share_gap": 0.0832,
+     "share_branch": 0.0014,
+     "share_cycle": 0.0,
+     "share_empty": 0.0777,
+     "rows": 8761,
+     "segments_per_row_mean": 3.888
+    },
+    "busy_roads": {
+     "spearman_segment_use": 0.6199,
+     "top10_overlap": 0.3,
+     "top25_overlap": 0.48,
+     "top50_overlap": 0.64
+    },
+    "patterns": {
+     "min_count": 126,
+     "multi_itemsets_real": 221,
+     "multi_itemsets_syn": 420,
+     "jaccard_multi_itemsets": 0.2923,
+     "recall_real_itemsets": 0.6561,
+     "support_mean_abs_error_common": 0.00261,
+     "maximal_real": 62,
+     "maximal_syn": 70,
+     "contiguity_maximal_real": 0.9839,
+     "contiguity_maximal_syn": 0.7571
+    },
+    "popular_paths": {
+     "queries": 26,
+     "kendall_tau_mean": NaN,
+     "queries_with_tau": 0,
+     "queries_all_zero_real": 26,
+     "precision_at_3_mean": 1.0,
+     "kendall_tau_mean_no_minf": 0.5,
+     "queries_with_tau_no_minf": 26,
+     "queries_all_zero_real_no_minf": 0,
+     "precision_at_3_mean_no_minf": 1.0
+    },
+    "privacy": {
+     "exact_copy_share": 0.6288,
+     "dcr_closer_to_train_share": 0.0892,
+     "dcr_ties_share": 0.8738
+    }
+   }
+  ],
+  "difftraj_sc_s10": [
+   {
+    "trips": {
+     "share_valid": 0.7035,
+     "share_gap": 0.1387,
+     "share_branch": 0.0075,
+     "share_cycle": 0.0001,
+     "share_empty": 0.1502,
+     "rows": 8761,
+     "segments_per_row_mean": 3.746
+    },
+    "busy_roads": {
+     "spearman_segment_use": 0.5763,
+     "top10_overlap": 0.1,
+     "top25_overlap": 0.28,
+     "top50_overlap": 0.4
+    },
+    "patterns": {
+     "min_count": 126,
+     "multi_itemsets_real": 221,
+     "multi_itemsets_syn": 8809,
+     "jaccard_multi_itemsets": 0.0104,
+     "recall_real_itemsets": 0.4208,
+     "support_mean_abs_error_common": 0.00338,
+     "maximal_real": 62,
+     "maximal_syn": 4159,
+     "contiguity_maximal_real": 0.9839,
+     "contiguity_maximal_syn": 0.0099
+    },
+    "popular_paths": {
+     "queries": 26,
+     "kendall_tau_mean": NaN,
+     "queries_with_tau": 0,
+     "queries_all_zero_real": 26,
+     "precision_at_3_mean": 1.0,
+     "kendall_tau_mean_no_minf": 0.3846,
+     "queries_with_tau_no_minf": 26,
+     "queries_all_zero_real_no_minf": 0,
+     "precision_at_3_mean_no_minf": 0.9872
+    },
+    "privacy": {
+     "exact_copy_share": 0.4938,
+     "dcr_closer_to_train_share": 0.0602,
+     "dcr_ties_share": 0.8722
+    }
+   }
+  ],
+  "default_s11": [
+   {
+    "trips": {
+     "share_valid": 0.6099,
+     "share_gap": 0.3705,
+     "share_branch": 0.0171,
+     "share_cycle": 0.0,
+     "share_empty": 0.0025,
+     "rows": 8761,
+     "segments_per_row_mean": 3.841,
+     "length_km_mean_abs_error": 0.1032
+    },
+    "busy_roads": {
+     "spearman_segment_use": 0.8077,
+     "top10_overlap": 0.4,
+     "top25_overlap": 0.44,
+     "top50_overlap": 0.58
+    },
+    "patterns": {
+     "min_count": 126,
+     "multi_itemsets_real": 221,
+     "multi_itemsets_syn": 111,
+     "jaccard_multi_itemsets": 0.0885,
+     "recall_real_itemsets": 0.1222,
+     "support_mean_abs_error_common": 0.00325,
+     "maximal_real": 62,
+     "maximal_syn": 57,
+     "contiguity_maximal_real": 0.9839,
+     "contiguity_maximal_syn": 0.386
+    },
+    "popular_paths": {
+     "queries": 26,
+     "kendall_tau_mean": NaN,
+     "queries_with_tau": 0,
+     "queries_all_zero_real": 26,
+     "precision_at_3_mean": 1.0,
+     "kendall_tau_mean_no_minf": 0.8462,
+     "queries_with_tau_no_minf": 26,
+     "queries_all_zero_real_no_minf": 0,
+     "precision_at_3_mean_no_minf": 1.0
+    },
+    "privacy": {
+     "exact_copy_share": 0.4602,
+     "dcr_closer_to_train_share": 0.037,
+     "dcr_ties_share": 0.9254
+    }
+   }
+  ],
+  "graph0.1_s11": [
+   {
+    "trips": {
+     "share_valid": 0.871,
+     "share_gap": 0.1162,
+     "share_branch": 0.0048,
+     "share_cycle": 0.0003,
+     "share_empty": 0.0076,
+     "rows": 8761,
+     "segments_per_row_mean": 2.564,
+     "length_km_mean_abs_error": 0.0906
+    },
+    "busy_roads": {
+     "spearman_segment_use": 0.5448,
+     "top10_overlap": 0.2,
+     "top25_overlap": 0.24,
+     "top50_overlap": 0.4
+    },
+    "patterns": {
+     "min_count": 126,
+     "multi_itemsets_real": 221,
+     "multi_itemsets_syn": 6,
+     "jaccard_multi_itemsets": 0.0271,
+     "recall_real_itemsets": 0.0271,
+     "support_mean_abs_error_common": 0.00268,
+     "maximal_real": 62,
+     "maximal_syn": 6,
+     "contiguity_maximal_real": 0.9839,
+     "contiguity_maximal_syn": 1.0
+    },
+    "popular_paths": {
+     "queries": 26,
+     "kendall_tau_mean": NaN,
+     "queries_with_tau": 0,
+     "queries_all_zero_real": 26,
+     "precision_at_3_mean": 1.0,
+     "kendall_tau_mean_no_minf": 0.5,
+     "queries_with_tau_no_minf": 26,
+     "queries_all_zero_real_no_minf": 0,
+     "precision_at_3_mean_no_minf": 1.0
+    },
+    "privacy": {
+     "exact_copy_share": 0.6152,
+     "dcr_closer_to_train_share": 0.039,
+     "dcr_ties_share": 0.9176
+    }
+   }
+  ],
+  "random0.1_s11": [
+   {
+    "trips": {
+     "share_valid": 0.6238,
+     "share_gap": 0.3529,
+     "share_branch": 0.0186,
+     "share_cycle": 0.0,
+     "share_empty": 0.0047,
+     "rows": 8761,
+     "segments_per_row_mean": 3.868,
+     "length_km_mean_abs_error": 0.1037
+    },
+    "busy_roads": {
+     "spearman_segment_use": 0.809,
+     "top10_overlap": 0.4,
+     "top25_overlap": 0.44,
+     "top50_overlap": 0.56
+    },
+    "patterns": {
+     "min_count": 126,
+     "multi_itemsets_real": 221,
+     "multi_itemsets_syn": 125,
+     "jaccard_multi_itemsets": 0.1234,
+     "recall_real_itemsets": 0.1719,
+     "support_mean_abs_error_common": 0.0031,
+     "maximal_real": 62,
+     "maximal_syn": 90,
+     "contiguity_maximal_real": 0.9839,
+     "contiguity_maximal_syn": 0.3444
+    },
+    "popular_paths": {
+     "queries": 26,
+     "kendall_tau_mean": NaN,
+     "queries_with_tau": 0,
+     "queries_all_zero_real": 26,
+     "precision_at_3_mean": 1.0,
+     "kendall_tau_mean_no_minf": 0.8462,
+     "queries_with_tau_no_minf": 26,
+     "queries_all_zero_real_no_minf": 0,
+     "precision_at_3_mean_no_minf": 1.0
+    },
+    "privacy": {
+     "exact_copy_share": 0.4814,
+     "dcr_closer_to_train_share": 0.0286,
+     "dcr_ties_share": 0.9428
+    }
+   }
+  ],
+  "difftraj_ft_s11": [
+   {
+    "trips": {
+     "share_valid": 0.8373,
+     "share_gap": 0.0806,
+     "share_branch": 0.0015,
+     "share_cycle": 0.0,
+     "share_empty": 0.0806,
+     "rows": 8761,
+     "segments_per_row_mean": 3.826
+    },
+    "busy_roads": {
+     "spearman_segment_use": 0.5999,
+     "top10_overlap": 0.3,
+     "top25_overlap": 0.48,
+     "top50_overlap": 0.6
+    },
+    "patterns": {
+     "min_count": 126,
+     "multi_itemsets_real": 221,
+     "multi_itemsets_syn": 319,
+     "jaccard_multi_itemsets": 0.3333,
+     "recall_real_itemsets": 0.6109,
+     "support_mean_abs_error_common": 0.00227,
+     "maximal_real": 62,
+     "maximal_syn": 51,
+     "contiguity_maximal_real": 0.9839,
+     "contiguity_maximal_syn": 0.8824
+    },
+    "popular_paths": {
+     "queries": 26,
+     "kendall_tau_mean": NaN,
+     "queries_with_tau": 0,
+     "queries_all_zero_real": 26,
+     "precision_at_3_mean": 1.0,
+     "kendall_tau_mean_no_minf": 0.5,
+     "queries_with_tau_no_minf": 26,
+     "queries_all_zero_real_no_minf": 0,
+     "precision_at_3_mean_no_minf": 1.0
+    },
+    "privacy": {
+     "exact_copy_share": 0.6226,
+     "dcr_closer_to_train_share": 0.0814,
+     "dcr_ties_share": 0.8796
+    }
+   }
+  ],
+  "difftraj_sc_s11": [
+   {
+    "trips": {
+     "share_valid": 0.7049,
+     "share_gap": 0.1369,
+     "share_branch": 0.0076,
+     "share_cycle": 0.0001,
+     "share_empty": 0.1504,
+     "rows": 8761,
+     "segments_per_row_mean": 3.66
+    },
+    "busy_roads": {
+     "spearman_segment_use": 0.5664,
+     "top10_overlap": 0.0,
+     "top25_overlap": 0.28,
+     "top50_overlap": 0.38
+    },
+    "patterns": {
+     "min_count": 126,
+     "multi_itemsets_real": 221,
+     "multi_itemsets_syn": 3481,
+     "jaccard_multi_itemsets": 0.0218,
+     "recall_real_itemsets": 0.3575,
+     "support_mean_abs_error_common": 0.00289,
+     "maximal_real": 62,
+     "maximal_syn": 1159,
+     "contiguity_maximal_real": 0.9839,
+     "contiguity_maximal_syn": 0.0336
+    },
+    "popular_paths": {
+     "queries": 26,
+     "kendall_tau_mean": NaN,
+     "queries_with_tau": 0,
+     "queries_all_zero_real": 26,
+     "precision_at_3_mean": 1.0,
+     "kendall_tau_mean_no_minf": 0.8462,
+     "queries_with_tau_no_minf": 26,
+     "queries_all_zero_real_no_minf": 0,
+     "precision_at_3_mean_no_minf": 1.0
+    },
+    "privacy": {
+     "exact_copy_share": 0.4892,
+     "dcr_closer_to_train_share": 0.0528,
+     "dcr_ties_share": 0.8832
+    }
+   }
+  ],
+  "default_s12": [
+   {
+    "trips": {
+     "share_valid": 0.6144,
+     "share_gap": 0.3631,
+     "share_branch": 0.0179,
+     "share_cycle": 0.0,
+     "share_empty": 0.0046,
+     "rows": 8761,
+     "segments_per_row_mean": 3.81,
+     "length_km_mean_abs_error": 0.1028
+    },
+    "busy_roads": {
+     "spearman_segment_use": 0.8264,
+     "top10_overlap": 0.4,
+     "top25_overlap": 0.48,
+     "top50_overlap": 0.58
+    },
+    "patterns": {
+     "min_count": 126,
+     "multi_itemsets_real": 221,
+     "multi_itemsets_syn": 58,
+     "jaccard_multi_itemsets": 0.125,
+     "recall_real_itemsets": 0.1403,
+     "support_mean_abs_error_common": 0.00291,
+     "maximal_real": 62,
+     "maximal_syn": 44,
+     "contiguity_maximal_real": 0.9839,
+     "contiguity_maximal_syn": 0.5909
+    },
+    "popular_paths": {
+     "queries": 26,
+     "kendall_tau_mean": NaN,
+     "queries_with_tau": 0,
+     "queries_all_zero_real": 26,
+     "precision_at_3_mean": 1.0,
+     "kendall_tau_mean_no_minf": 0.8462,
+     "queries_with_tau_no_minf": 26,
+     "queries_all_zero_real_no_minf": 0,
+     "precision_at_3_mean_no_minf": 1.0
+    },
+    "privacy": {
+     "exact_copy_share": 0.474,
+     "dcr_closer_to_train_share": 0.0352,
+     "dcr_ties_share": 0.9318
+    }
+   }
+  ],
+  "graph0.1_s12": [
+   {
+    "trips": {
+     "share_valid": 0.8657,
+     "share_gap": 0.1213,
+     "share_branch": 0.0041,
+     "share_cycle": 0.0,
+     "share_empty": 0.0089,
+     "rows": 8761,
+     "segments_per_row_mean": 2.559,
+     "length_km_mean_abs_error": 0.0906
+    },
+    "busy_roads": {
+     "spearman_segment_use": 0.4944,
+     "top10_overlap": 0.2,
+     "top25_overlap": 0.24,
+     "top50_overlap": 0.38
+    },
+    "patterns": {
+     "min_count": 126,
+     "multi_itemsets_real": 221,
+     "multi_itemsets_syn": 6,
+     "jaccard_multi_itemsets": 0.0271,
+     "recall_real_itemsets": 0.0271,
+     "support_mean_abs_error_common": 0.00236,
+     "maximal_real": 62,
+     "maximal_syn": 6,
+     "contiguity_maximal_real": 0.9839,
+     "contiguity_maximal_syn": 1.0
+    },
+    "popular_paths": {
+     "queries": 26,
+     "kendall_tau_mean": NaN,
+     "queries_with_tau": 0,
+     "queries_all_zero_real": 26,
+     "precision_at_3_mean": 1.0,
+     "kendall_tau_mean_no_minf": 0.5,
+     "queries_with_tau_no_minf": 26,
+     "queries_all_zero_real_no_minf": 0,
+     "precision_at_3_mean_no_minf": 1.0
+    },
+    "privacy": {
+     "exact_copy_share": 0.6162,
+     "dcr_closer_to_train_share": 0.035,
+     "dcr_ties_share": 0.9246
+    }
+   }
+  ],
+  "random0.1_s12": [
+   {
+    "trips": {
+     "share_valid": 0.6233,
+     "share_gap": 0.3561,
+     "share_branch": 0.0169,
+     "share_cycle": 0.0,
+     "share_empty": 0.0037,
+     "rows": 8761,
+     "segments_per_row_mean": 3.817,
+     "length_km_mean_abs_error": 0.1022
+    },
+    "busy_roads": {
+     "spearman_segment_use": 0.8171,
+     "top10_overlap": 0.2,
+     "top25_overlap": 0.48,
+     "top50_overlap": 0.54
+    },
+    "patterns": {
+     "min_count": 126,
+     "multi_itemsets_real": 221,
+     "multi_itemsets_syn": 117,
+     "jaccard_multi_itemsets": 0.0868,
+     "recall_real_itemsets": 0.1222,
+     "support_mean_abs_error_common": 0.00294,
+     "maximal_real": 62,
+     "maximal_syn": 56,
+     "contiguity_maximal_real": 0.9839,
+     "contiguity_maximal_syn": 0.2857
+    },
+    "popular_paths": {
+     "queries": 26,
+     "kendall_tau_mean": NaN,
+     "queries_with_tau": 0,
+     "queries_all_zero_real": 26,
+     "precision_at_3_mean": 1.0,
+     "kendall_tau_mean_no_minf": 0.8462,
+     "queries_with_tau_no_minf": 26,
+     "queries_all_zero_real_no_minf": 0,
+     "precision_at_3_mean_no_minf": 1.0
+    },
+    "privacy": {
+     "exact_copy_share": 0.4776,
+     "dcr_closer_to_train_share": 0.0402,
+     "dcr_ties_share": 0.923
+    }
+   }
+  ],
+  "difftraj_ft_s12": [
+   {
+    "trips": {
+     "share_valid": 0.8384,
+     "share_gap": 0.0844,
+     "share_branch": 0.0017,
+     "share_cycle": 0.0001,
+     "share_empty": 0.0754,
+     "rows": 8761,
+     "segments_per_row_mean": 3.869
+    },
+    "busy_roads": {
+     "spearman_segment_use": 0.6458,
+     "top10_overlap": 0.3,
+     "top25_overlap": 0.48,
+     "top50_overlap": 0.62
+    },
+    "patterns": {
+     "min_count": 126,
+     "multi_itemsets_real": 221,
+     "multi_itemsets_syn": 299,
+     "jaccard_multi_itemsets": 0.3793,
+     "recall_real_itemsets": 0.6471,
+     "support_mean_abs_error_common": 0.00199,
+     "maximal_real": 62,
+     "maximal_syn": 54,
+     "contiguity_maximal_real": 0.9839,
+     "contiguity_maximal_syn": 0.8889
+    },
+    "popular_paths": {
+     "queries": 26,
+     "kendall_tau_mean": NaN,
+     "queries_with_tau": 0,
+     "queries_all_zero_real": 26,
+     "precision_at_3_mean": 1.0,
+     "kendall_tau_mean_no_minf": 0.5,
+     "queries_with_tau_no_minf": 26,
+     "queries_all_zero_real_no_minf": 0,
+     "precision_at_3_mean_no_minf": 1.0
+    },
+    "privacy": {
+     "exact_copy_share": 0.6366,
+     "dcr_closer_to_train_share": 0.0848,
+     "dcr_ties_share": 0.873
+    }
+   }
+  ],
+  "difftraj_sc_s12": [
+   {
+    "trips": {
+     "share_valid": 0.7164,
+     "share_gap": 0.1345,
+     "share_branch": 0.0066,
+     "share_cycle": 0.0002,
+     "share_empty": 0.1423,
+     "rows": 8761,
+     "segments_per_row_mean": 3.706
+    },
+    "busy_roads": {
+     "spearman_segment_use": 0.5885,
+     "top10_overlap": 0.2,
+     "top25_overlap": 0.36,
+     "top50_overlap": 0.4
+    },
+    "patterns": {
+     "min_count": 126,
+     "multi_itemsets_real": 221,
+     "multi_itemsets_syn": 2261,
+     "jaccard_multi_itemsets": 0.0398,
+     "recall_real_itemsets": 0.4299,
+     "support_mean_abs_error_common": 0.0032,
+     "maximal_real": 62,
+     "maximal_syn": 554,
+     "contiguity_maximal_real": 0.9839,
+     "contiguity_maximal_syn": 0.0686
+    },
+    "popular_paths": {
+     "queries": 26,
+     "kendall_tau_mean": NaN,
+     "queries_with_tau": 0,
+     "queries_all_zero_real": 26,
+     "precision_at_3_mean": 1.0,
+     "kendall_tau_mean_no_minf": 0.8462,
+     "queries_with_tau_no_minf": 26,
+     "queries_all_zero_real_no_minf": 0,
+     "precision_at_3_mean_no_minf": 1.0
+    },
+    "privacy": {
+     "exact_copy_share": 0.4994,
+     "dcr_closer_to_train_share": 0.054,
+     "dcr_ties_share": 0.879
+    }
+   }
+  ]
+ },
+ "seconds": 505.1
+}
