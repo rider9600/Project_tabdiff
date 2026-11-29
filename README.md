@@ -6,6 +6,7 @@ This project reproduces the Adult unconditional synthesis benchmark from [TabDif
 
 - [Adult 8,000-epoch results](results/adult_8000/all_results.json) contain the regular and EMA checkpoint metrics. The regular model reaches 0.76% Shape error, 1.46% Trend error, and 0.9135 XGBoost AUROC. The local DCR and custom alpha/beta results use different evaluation protocols from the paper.
 - [Corrector-budget experiment](report/correction_experiment.tex) reduces denoiser calls from 99 to 75 on a three-seed Adult CPU pilot. Mean Shape error is 1.62% for both policies, and Trend error is 3.43% for the extension versus 3.39% for the original. [Raw runs and summaries](results/correction_budget/adult.json) include both matched-call controls, configuration, software versions, checkpoint hash, and timings.
+- The submission comparison adds the 49-call baseline, Euler, central-window and random controls across 24 Adult CPU draws. [Run manifest and summaries](results/correction_budget/adult_submission_2026-11-29.json) and [per-run CSV](results/correction_budget/adult_submission_2026-11-29.csv) include both Trend protocols and measured call counts.
 - [Course report](report/main.tex) covers the paper, critical analysis, reproduction and extension. Its [research agenda](report/research_agenda.tex) compares ten directions, shortlists five, and develops the best course-project candidate into a proposal.
 - [LaTeX presentation](presentation/presentation.tex) follows sections (a)–(i) and includes a 30-minute allocation.
 
