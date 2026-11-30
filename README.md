@@ -78,6 +78,22 @@ All 24 draws use one regular Adult checkpoint and three sampling seeds. The rand
 
 At 75 versus 99 calls, the schedule policy saves 24.24% of denoiser calls and had 12.54% lower mean sampling time in this CPU experiment. The timer covers generation and output transfer, ending before inverse transforms and evaluation. The 49-call baseline took less time and had slightly lower mean Shape error. The schedule policy had lower mean Trend errors. Shorter grids also change the numerical discretization and stochastic churn. Isolating the categorical grid's effect, establishing quality equivalence, and generalizing speed or quality across hardware and checkpoints require separate tests.
 
+## Run the full-table Adult benchmark on a GPU
+
+Open [the Colab notebook](experiments/Adult_Full_Table_GPU.ipynb). From the local `submission-ready` checkout, package the tracked source with the following PowerShell command. This works before the branch is published.
+
+```powershell
+New-Item -ItemType Directory -Force workspace | Out-Null
+git archive --format=zip --output=workspace/tabdiff-adult-gpu-source.zip HEAD experiments/benchmark_correction.py experiments/plot_adult_gpu_benchmark.py extensions/fast_sampler.py baseline_tabdiff
+```
+
+1. In Google Drive, put the source ZIP and the project team's verified `tabdiff_complete_results.zip` in `MyDrive/TabDiff/adult_gpu/inputs`. The notebook checks the archive and extracts only the Adult model and its configuration. It downloads [UCI Adult](https://archive.ics.uci.edu/static/public/2/adult.zip) and checks its hash. An existing copy of `adult.zip` in the inputs folder also works.
+2. In Colab, use **File → Upload notebook** and select the notebook. Select **Runtime → Change runtime type → GPU**. Run setup and authorize the Drive mount. Setup records the CUDA build, GPU, driver, package versions and input hashes.
+3. Run the GPU smoke cell, then the seed 401 cell. Each of the six policies generates 32,561 rows. The benchmark saves each draw's metrics, synchronized sampling time and measured NFE to JSON and CSV in `MyDrive/TabDiff/adult_gpu/runs/adult-epoch8000-full-v1`. After a disconnect, repeat the setup and the run cell with the same campaign ID and matching configuration to resume.
+4. Run the aggregate cell to write the quality-versus-NFE plot, runtime plot and paired comparisons to the campaign's `aggregate/` folder. If resources permit, set `RUN_REMAINING_SEEDS = True` and run seeds 502 and 603 before refreshing the aggregate.
+
+The 49, 50, 75 and 99 NFE budgets are per batch. At batch size 2,048 they correspond to 784, 800, 1,200 and 1,584 calls per full table. Runtime includes generation and transfer to CPU. It excludes warm-up, decoding and metric computation. One seed gives no across-seed standard deviation. Interpret quality and runtime within this checkpoint, dataset and GPU setup, using the paired comparisons against both Full Heun 25 and the central window.
+
 ## Analyze T-Drive on authorized storage
 
 Use the T-Drive validity and Markov functions from [the audited Abhay commit `956c1ec`](https://github.com/rider9600/Project_tabdiff/tree/956c1ecfcada96d5f080a8efdf7d544d735fdd6a). In a separate checkout with that Git object available, detach at the full SHA and verify the revision before running the analyzer.

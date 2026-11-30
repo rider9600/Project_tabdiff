@@ -41,6 +41,10 @@ METRICS = (
     "sampling_seconds", "shape_error_pct", "trend_error_pct",
     "all_pair_trend_error_pct", "xgb_auroc",
 )
+POLICY_NAMES = (
+    "original_50", "fewer_38", "full_heun_25", "euler_50",
+    "uniform_50", "central_50", "random_50", "crossover_50",
+)
 
 
 def correction_policies(diffusion, placement_seed):
@@ -146,17 +150,24 @@ def main():
     parser.add_argument("--samples", type=int, default=4096)
     parser.add_argument("--batch-size", type=int, default=1024)
     parser.add_argument("--seeds", type=int, nargs="+", default=[17, 29, 43])
+    parser.add_argument("--policies", nargs="+", choices=POLICY_NAMES, default=POLICY_NAMES)
     parser.add_argument("--placement-seed", type=int, default=1701,
                         help="Independent seed for a fixed random correction mask")
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--output", type=Path, required=True, help="New JSON path, with a sibling CSV")
+    parser.add_argument("--resume", action="store_true",
+                        help="Resume the same configuration in an existing output JSON")
     args = parser.parse_args()
     if min(args.samples, args.batch_size, args.threads) < 1 or len(set(args.seeds)) != len(args.seeds):
         parser.error("sample, batch, and thread counts must be positive and seeds must be distinct")
     if args.output.suffix.lower() != ".json":
         parser.error("--output must end in .json")
-    if args.output.exists() or args.output.with_suffix(".csv").exists():
+    if len(set(args.policies)) != len(args.policies):
+        parser.error("--policies must be distinct")
+    if args.resume and not args.output.is_file():
+        parser.error("--resume requires an existing output JSON")
+    if not args.resume and (args.output.exists() or args.output.with_suffix(".csv").exists()):
         parser.error("--output and its sibling CSV must be new files")
     device = torch.device(args.device)
     torch.set_num_threads(args.threads)
@@ -177,7 +188,8 @@ def main():
     diffusion.cat_schedule.load_state_dict(state["cat_schedule"])
     if not diffusion.sampler_params["second_order_correction"] or not diffusion.sampler_params["stochastic_sampler"]:
         raise ValueError("The benchmark requires the original stochastic sampler with second-order correction")
-    policies = correction_policies(diffusion, args.placement_seed)
+    available = correction_policies(diffusion, args.placement_seed)
+    policies = {name: available[name] for name in args.policies}
     real_path = BASELINE / "synthetic/adult/real.csv"
     test_path = BASELINE / "synthetic/adult/test.csv"
     real = pd.read_csv(real_path)
@@ -194,6 +206,8 @@ def main():
         "device": str(device), "threads": args.threads, "platform": platform.platform(),
         "processor": platform.processor(), "python": platform.python_version(),
         "gpu": torch.cuda.get_device_name(device) if device.type == "cuda" else None,
+        "cuda_runtime": torch.version.cuda if device.type == "cuda" else None,
+        "policy_order": list(policies),
         "versions": {package: version(package) for package in ("torch", "numpy", "pandas", "sdmetrics", "scikit-learn", "xgboost")},
         "trend_thresholds": {
             "default": {"correlation": default_report.real_correlation_threshold,
@@ -207,6 +221,16 @@ def main():
         },
         "runs": [],
     }
+    if args.resume:
+        saved = json.loads(args.output.read_text(encoding="utf-8"))
+        mismatched = [key for key in artifact if key != "runs" and saved.get(key) != artifact[key]]
+        if mismatched:
+            parser.error(f"Cannot resume with changed parameters: {', '.join(mismatched)}")
+        artifact["runs"] = saved["runs"]
+        for run in artifact["runs"]:
+            if run["status"] == "running":
+                run.update(status="failed", error="Interrupted before the result was saved")
+    complete = {(run["seed"], run["policy"]) for run in artifact["runs"] if run["status"] == "ok"}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     save_progress(args.output, artifact)
     calls = []
@@ -215,10 +239,15 @@ def main():
         model_sample = diffusion.sample
         with redirect_stdout(io.StringIO()):
             model_sample(min(args.batch_size, args.samples))
+            tail = args.samples % args.batch_size
+            if device.type == "cuda" and args.samples > args.batch_size and tail:
+                model_sample(tail)
         for seed in args.seeds:
             order = list(policies)
             random.Random(seed).shuffle(order)
             for position, policy in enumerate(order, start=1):
+                if (seed, policy) in complete:
+                    continue
                 steps, correction = policies[policy]
                 indices = artifact["policies"][policy]["correction_indices"]
                 expected_nfe = steps + len(indices)
@@ -262,6 +291,7 @@ def main():
                     if not all(np.isfinite(scores[metric]) for metric in METRICS[1:]):
                         raise RuntimeError("At least one evaluation metric is non-finite")
                     run.update(scores, status="ok")
+                    complete.add((seed, policy))
                 except (Exception, KeyboardInterrupt) as exc:
                     run.update(status="failed", error=f"{type(exc).__name__}: {exc}")
                     if isinstance(exc, KeyboardInterrupt):
@@ -272,7 +302,7 @@ def main():
                 print(json.dumps(run), flush=True)
     finally:
         hook.remove()
-    if any(run["status"] == "failed" for run in artifact["runs"]):
+    if len(complete) != len(policies) * len(args.seeds):
         raise SystemExit("Some draws failed. See the JSON and CSV for their recorded errors.")
 
 
