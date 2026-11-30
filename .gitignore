@@ -12,6 +12,7 @@ eval/
 synthetic/
 impute/
 workspace/
+.venv/
 debug/
 tabdiff/result/
 **/result/
