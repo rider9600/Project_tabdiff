@@ -43,7 +43,7 @@ The CPU comparison has eight policies at 2,048 rows and sampling seeds 101, 202,
 \caption{Final 2,048-row CPU comparison. Mean $\pm$ sample SD over three draws. NFE/b denotes calls per batch. Trend is the default report.}
 \label{tab:cpu}
 \small
-\resizebox{\linewidth}{!}{\input{../results/correction_budget/adult_cpu_table.tex}}
+\resizebox{\linewidth}{!}{\input{../results/adult/cpu/table.tex}}
 \end{table}
 
 On CPU, Schedule 50 is 12.54\% faster on average than Full Heun 50 (36.62 versus 41.87 s). Schedule 50 has lower mean Shape and both Trend errors than the uniform and random placement controls. These two controls are evaluated only on CPU. Uniform selects odd nonterminal indices. Random selects one 25-index mask using seed 1701, reused across the three draws. Central selects indices 13--37. Comparisons with a fixed random mask do not measure variability across different random placements.
@@ -53,7 +53,7 @@ On CPU, Schedule 50 is 12.54\% faster on average than Full Heun 50 (36.62 versus
 \caption{Final 32,561-row Tesla T4 comparison. Mean $\pm$ sample SD over three draws. Trend is the default report.}
 \label{tab:gpu}
 \small
-\resizebox{\linewidth}{!}{\input{../results/correction_budget/adult_gpu_2026-12-01/aggregate/table.tex}}
+\resizebox{\linewidth}{!}{\input{../results/adult/gpu/aggregate/table.tex}}
 \end{table}
 
 \paragraph{Full-table trade-offs.}
@@ -64,13 +64,13 @@ At the same 50-step grid and 75 NFE, Schedule 50 has lower Shape and all-pair Tr
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=.79\linewidth,height=.48\textheight,keepaspectratio]{../results/correction_budget/adult_gpu_2026-12-01/aggregate/quality_vs_nfe.png}
+\includegraphics[width=.79\linewidth,height=.48\textheight,keepaspectratio]{../results/adult/gpu/aggregate/quality_vs_nfe.png}
 \caption{Quality versus measured NFE per batch on the T4. Error bars show sample standard deviations across the three full-table draws.}
 \label{fig:gpu-quality}
 \end{figure}
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=.80\linewidth,height=.32\textheight,keepaspectratio]{../results/correction_budget/adult_gpu_2026-12-01/aggregate/sampling_runtime.png}
+\includegraphics[width=.80\linewidth,height=.32\textheight,keepaspectratio]{../results/adult/gpu/aggregate/sampling_runtime.png}
 \caption{Measured T4 sampling time per full Adult table. Error bars show sample standard deviations.}
 \label{fig:gpu-time}
 \end{figure}

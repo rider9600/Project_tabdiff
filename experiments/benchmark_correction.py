@@ -159,6 +159,8 @@ def main():
     parser.add_argument("--resume", action="store_true",
                         help="Resume the same configuration in an existing output JSON")
     args = parser.parse_args()
+    if any(args.output.resolve().is_relative_to((ROOT / folder).resolve()) for folder in ("results", "archive")):
+        parser.error("--output must be outside results/ and archive/ to protect recorded evidence")
     if min(args.samples, args.batch_size, args.threads) < 1 or len(set(args.seeds)) != len(args.seeds):
         parser.error("sample, batch, and thread counts must be positive and seeds must be distinct")
     if args.output.suffix.lower() != ".json":

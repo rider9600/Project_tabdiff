@@ -38,6 +38,9 @@ def main():
     parser.add_argument("--input", type=Path, nargs="+", required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
+    root = Path(__file__).resolve().parents[1]
+    if any(args.output_dir.resolve().is_relative_to((root / folder).resolve()) for folder in ("results", "archive")):
+        parser.error("--output-dir must be outside results/ and archive/ to protect recorded evidence")
 
     config = None
     planned = set()

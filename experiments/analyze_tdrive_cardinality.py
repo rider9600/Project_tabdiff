@@ -83,6 +83,9 @@ def main():
     parser.add_argument("--samples-dir", type=Path, required=True, help="Authorized epoch-750 sample directory")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    root = Path(__file__).resolve().parents[1]
+    if any(args.output.resolve().is_relative_to((root / folder).resolve()) for folder in ("results", "archive")):
+        parser.error("--output must be outside results/ and archive/ to protect recorded evidence")
     if args.output.exists():
         parser.error("--output must be a new file")
     sys.path.insert(0, str(args.roadtx_src.resolve()))
