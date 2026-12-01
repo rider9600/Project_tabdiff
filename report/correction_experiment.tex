@@ -1,25 +1,76 @@
-﻿\section{Implemented extension and experimental results}
-\subsection{Allocate correction calls by learned schedule}
-The published step-count ablation changes both the numerical integration grid and the number of chances to revise categories. Our extension separates these two decisions. The 50-step stochastic sampler keeps its predictor, numerical churn, and categorical transitions at all steps. A passed set of indices controls whether the optional second-order numerical correction runs. By default, the original sampler still corrects every nonterminal step. The implementation is in \path{extensions/fast_sampler.py} with an optional argument on \path{UnifiedCtimeDiffusion.sample}. The imputation sampler retains its existing behavior.
+\section{Selective numerical correction}
+\paragraph{Budget and implementation.}
+A Boolean gate in \path{UnifiedCtimeDiffusion.sample} decides which nonterminal steps get the second numerical evaluation. The predictor and categorical transition still run at all 50 steps. Fixed-grid policies can produce different categorical draws because numerical updates change the denoiser's later inputs. The default full-Heun path is unchanged when no index set is provided.
 
-For consecutive nominal grid points and numerical feature $j$, let $u_{i,j}=\log[\sigma_j(t_i)/\sigma_d]$ and $\bar u_{i,j}=(u_{i,j}+u_{i-1,j})/2$. The checkpoint uses $\sigma_d=1$. Rank eligible steps by
+\paragraph{Signal--noise angle.}
+Normalize the numerical input by EDM $c_{\rm in}$. When $\sigma_d$ is the reference signal scale, the normalized perturbation is
 \[
- S_i=\sqrt{\frac1{D_n}\sum_j
- \left(\frac{u_{i,j}-u_{i-1,j}}{\cosh(\bar u_{i,j})}\right)^2}.
+ \frac{x_0+\sigma\epsilon}{\sqrt{\sigma_d^2+\sigma^2}}
+ =\cos\phi\frac{x_0}{\sigma_d}+\sin\phi\,\epsilon,\qquad
+ \phi=\arctan(\sigma/\sigma_d).
 \]
-The EDM input has normalized signal/noise weights of $\cos\phi$ and $\sin\phi$ for $\phi=\arctan(\sigma/\sigma_d)$. Since $d\phi/du=1/(2\cosh u)$, this score approximates the change in that angle, aggregated across columns. It uses the nominal grid before stochastic perturbation. Realized trajectory error and categorical reversal difficulty would require separate estimates. Selecting the top 25 indices gives $50+25=75$ network calls per batch and saves $24/99=24.2\%$ of the default calls. The every-other-step and 38-step full correction policies also use 75 calls. The 38-step policy changes the categorical grid and the discretization-dependent churn scaling. It provides a practical comparison, and every-other-step placement provides the same-grid ablation.
+For $u=\log(\sigma/\sigma_d)$, $\phi'(u)=e^u/(1+e^{2u})=1/(2\cosh u)$. The derivative peaks where $\sigma=\sigma_d$. Let $\Delta u_{ij}=u_j(t_i)-u_j(t_{i-1})$ and $\bar u_{ij}$ be the midpoint of the two log noise levels. The implemented ranking score is
+\[
+ S_i=\left(\frac{1}{D_n}\sum_j
+ \big[\Delta u_{ij}\operatorname{sech}(\bar u_{ij})\big]^2\right)^{1/2}.
+\]
+The implementation uses the unperturbed grid, aggregates over columns, and selects the budgeted top indices, breaking ties by grid order. $S_i/2$ is the midpoint approximation to the RMS change in angle. The Adult checkpoint selects indices 11--35, inclusive, on the array indexed from 0 to 49.
 
-\subsection{Adult pilot protocol}
-Use the same epoch-8,000 regular Adult checkpoint, schema, inverse transforms, SDMetrics fidelity calculations, and CPU device for every policy. Generate 2,048 rows per policy and sampling seed (17, 29, 43), with one batch and four PyTorch threads. Randomize policy order deterministically within each seed and warm up the sampler first. Timing covers the sampling call, including transfer to CPU, and excludes inverse transforms and evaluation. A model hook counts actual denoiser calls. Shape and Trend use the same real reference table as the repository baseline. The utility probe uses fixed XGBoost hyperparameters trained on synthetic data and tests on the unchanged 16,281-row Adult holdout. This small-table, fixed-probe protocol supports within-pilot comparisons. The paper's AUROC uses a larger synthetic table and validation-based model selection.
+\paragraph{Angular approximation bound.}
+For one interval with endpoints $a,b$, integrate $\phi'(u)$ about $\bar u=(a+b)/2$. The term linear in $u-\bar u$ integrates to zero. Since
+\[
+ \phi'''(u)=\tfrac12\operatorname{sech}(u)
+                  \left(1-2\operatorname{sech}^2(u)\right),
+ \qquad |\phi'''(u)|\le\tfrac12,
+\]
+the magnitude of the integrated quadratic remainder is at most
+\begin{equation}
+ |\phi(b)-\phi(a)-(b-a)\phi'(\bar u)|
+ \le \frac{|b-a|^3}{24}\sup_{u\,\text{between}\,a,b}|\phi'''(u)|
+ \le \frac{|b-a|^3}{48}.
+\end{equation}
+The reverse triangle inequality then bounds the difference between the true RMS angular change and $S_i/2$ by $\big(\sum_j|\Delta u_{ij}|^6/D_n\big)^{1/2}/48$. The bound concerns the angular surrogate. Heun's deterministic local truncation analysis depends on derivatives of the drift along the numerical trajectory. For a smooth drift $F$, its increment relative to Euler is $\frac{h}{2}[F(t+h,y+hF)-F(t,y)]$, with leading term $\frac{h^2}{2}(\partial_tF+J_F F)$. The budget score does not estimate this derivative. The project establishes no global convergence order, bound on quality loss, or optimal correction placement for stochastic mixed sampling.
 
-\begin{center}
+\paragraph{NFE accounting.}
+For $T$ unconditional predictor steps and $b$ enabled nonterminal corrections, $N=T+b$. Full Heun uses $2T-1$, so 25, 38, and 50 steps yield 49, 75, and 99 calls per batch. Full Euler 50 uses 50. A budget of 25 corrections on 50 steps uses 75 calls, $24/99=24.24\%$ fewer than Full Heun 50. With 2,048 rows per batch and 32,561 rows per draw, the full-table budgets are 784, 800, 1,200, or 1,584 calls over 16 batches. Hooks verify these counts.
+
+\section{Adult CPU and GPU benchmark results}
+\paragraph{Protocol.}
+The CPU comparison has eight policies at 2,048 rows and sampling seeds 101, 202, and 303. The Kaggle Tesla T4 comparison has six policies at 32,561 rows and seeds 401, 502, and 603. Each uses the same regular epoch-8000 checkpoint, a fixed evaluation, warm-up before timing, and seed-dependent execution order. The GPU timer synchronizes CUDA and includes sampling and the transfer of generated rows to CPU. Both timers exclude decoding and metric computation. Shape is $100(1-\mathrm{ColumnShapes})$. Default Trend uses SDMetrics' filtered 13 pairs, and the all-pair report evaluates 105. The fixed XGBoost probe fits on synthetic data and measures AUROC on the original real test split. Twenty-three test rows also occur exactly in the supplied train set. This overlap applies to every policy.
+
+\begin{table}[htbp]
+\centering
+\caption{Final 2,048-row CPU comparison. Mean $\pm$ sample SD over three draws. NFE/b denotes calls per batch. Trend is the default report.}
+\label{tab:cpu}
 \small
-\input{../results/correction_budget/adult_table.tex}
-\end{center}
+\resizebox{\linewidth}{!}{\input{../results/correction_budget/adult_cpu_table.tex}}
+\end{table}
 
-\subsection{Interpretation}
-The table gives means and sample standard deviations across the three sampling seeds. The schedule-based policy used 75 calls versus 99 for original TabDiff. Both had 1.62\% mean Shape error at the displayed precision. The policy's mean Trend error was 3.43\% versus 3.39\%, and its fixed-probe AUROC was 0.8985 versus 0.8981. It had lower Shape error than both 75-call controls on every seed. Compared with full correction over 38 steps, Trend improved on one of three seeds. The every-other policy's 10.27\% Trend error on seed 43 accounts for much of its worse average. This variability makes per-seed comparisons important.
+On CPU, Schedule 50 is 12.54\% faster on average than Full Heun 50 (36.62 versus 41.87 s). Schedule 50 has lower mean Shape and both Trend errors than the uniform and random placement controls. These two controls are evaluated only on CPU. Uniform selects odd nonterminal indices. Random selects one 25-index mask using seed 1701, reused across the three draws. Central selects indices 13--37. Comparisons with a fixed random mask do not measure variability across different random placements.
 
-Mean sampling time fell from 78.3 to 48.3 seconds, about 38\% in this run. Sampling was faster on two of three paired seeds, with large timing variance and some concurrent local workload. The hook-verified 24.2\% reduction in network calls is the more portable efficiency result. The selected indices were a contiguous interval (11 through 35 on the 0--49 grid). A fixed central window is therefore an important additional control for testing whether the learned schedule is valuable across checkpoints and schemas. This pilot supports preserving a 50-step grid while budgeting numerical corrections on Adult. Larger tables, dedicated timing, more seeds, and another dataset are needed to test the size and transfer of the effect.
+\begin{table}[htbp]
+\centering
+\caption{Final 32,561-row Tesla T4 comparison. Mean $\pm$ sample SD over three draws. Trend is the default report.}
+\label{tab:gpu}
+\small
+\resizebox{\linewidth}{!}{\input{../results/correction_budget/adult_gpu_2026-12-01/aggregate/table.tex}}
+\end{table}
 
-The repository guide gives the benchmark command. The results JSON records every run, the software versions, and the checkpoint hash.
+\paragraph{Full-table trade-offs.}
+Against Full Heun 50, Schedule 50 reduces mean sampling time by 18.76\% (28.94 versus 35.63 s) and is faster on all three paired seeds. Mean Shape, default Trend, and all-pair Trend errors rise by 0.004, 0.018, and 0.014 percentage points, respectively. Mean AUROC changes by $+0.00030$ with mixed paired signs. Against Full Heun 25, Schedule 50 improves default Trend on all three seeds by a mean of 0.218 points, takes 11.29 s longer, and has higher Shape error. The all-pair and AUROC signs change across seeds. Full Heun 38 is 1.99 s faster than Schedule 50 at the same NFE, with lower mean Shape and all-pair Trend errors and higher mean AUROC. Schedule 50 has the lower mean default Trend error. Matching NFEs across 38 and 50 steps leaves the number of categorical updates, the numerical discretization, and the churn scaling different.
+
+\paragraph{Placement and scope.}
+At the same 50-step grid and 75 NFE, Schedule 50 has lower Shape and all-pair Trend errors than Central 50 on all three GPU seeds, by mean differences of 0.008 and 0.014 points. Default Trend, AUROC, and timing have mixed paired signs. The schedule's selected indices form a contiguous window close to the central rule. Only one checkpoint and one dataset were tested for this extension. Three sampling seeds quantify within-checkpoint variation. They do not establish cross-checkpoint robustness or statistical equivalence.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.79\linewidth,height=.48\textheight,keepaspectratio]{../results/correction_budget/adult_gpu_2026-12-01/aggregate/quality_vs_nfe.png}
+\caption{Quality versus measured NFE per batch on the T4. Error bars show sample standard deviations across the three full-table draws.}
+\label{fig:gpu-quality}
+\end{figure}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.80\linewidth,height=.32\textheight,keepaspectratio]{../results/correction_budget/adult_gpu_2026-12-01/aggregate/sampling_runtime.png}
+\caption{Measured T4 sampling time per full Adult table. Error bars show sample standard deviations.}
+\label{fig:gpu-time}
+\end{figure}

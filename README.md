@@ -1,14 +1,17 @@
 # TabDiff course project
 
-This project reproduces one Adult unconditional synthesis run using [TabDiff (ICLR 2025)](https://proceedings.iclr.cc/paper_files/paper/2025/file/5c882988ce5fac487974ee4f415b96a9-Paper-Conference.pdf) and tests an inference-only extension that budgets numerical corrector calls. The original implementation is documented in [the upstream README](baseline_tabdiff/README_ORIGINAL.md).
+This course project reproduces Adult unconditional synthesis using [TabDiff (ICLR 2025)](https://proceedings.iclr.cc/paper_files/paper/2025/file/5c882988ce5fac487974ee4f415b96a9-Paper-Conference.pdf). It tests a numerical correction budget on Adult and documents the team's graph-aware remasking application to T-Drive road transactions. See the [upstream implementation notes](baseline_tabdiff/README_ORIGINAL.md) for the baseline.
 
 ## Results and deliverables
 
 - [Adult 8,000-epoch results](results/adult_8000/all_results.json) contain the regular and EMA checkpoint metrics. The regular model reaches 0.76% Shape error, 1.46% Trend error, and 0.9135 XGBoost AUROC. The local DCR and custom alpha/beta results use different evaluation protocols from the paper.
-- [Corrector-budget experiment](report/correction_experiment.tex) reduces denoiser calls from 99 to 75 on a three-seed Adult CPU pilot. Mean Shape error is 1.62% for both policies, and Trend error is 3.43% for the extension versus 3.39% for the original. [Raw runs and summaries](results/correction_budget/adult.json) include both matched-call controls, configuration, software versions, checkpoint hash, and timings.
-- The submission comparison adds the 49-call baseline, Euler, central-window and random controls across 24 Adult CPU draws. [Run manifest and summaries](results/correction_budget/adult_submission_2026-11-29.json) and [per-run CSV](results/correction_budget/adult_submission_2026-11-29.csv) include both Trend protocols and measured call counts.
-- [Course report](report/main.tex) covers the paper, critical analysis, reproduction and extension. Its [research agenda](report/research_agenda.tex) compares ten directions, shortlists five, and develops the best course-project candidate into a proposal.
-- [LaTeX presentation](presentation/presentation.tex) follows sections (a)–(i) and includes a 30-minute allocation.
+- The **24 CPU draws** generate 2,048 rows per policy and seed. Schedule 50 has lower mean Shape and both Trend errors than the uniform and random placement controls. [Verified JSON](results/correction_budget/adult_submission_2026-11-29.json), [raw CSV](results/correction_budget/adult_submission_2026-11-29.csv), and [aggregate CSV](results/correction_budget/adult_cpu_aggregate.csv).
+- The **18 Tesla T4 draws** generate 32,561 rows per policy and seed. Schedule 50 uses **75 versus 99 NFE per batch (24.24% fewer)** and takes **28.94 versus 35.63 seconds (18.8% lower mean sampling time)** than Full Heun 50. The two mean Trend errors rise by less than 0.02 percentage points. [Raw files and configuration](results/correction_budget/adult_gpu_2026-12-01), [aggregate JSON](results/correction_budget/adult_gpu_2026-12-01/aggregate/summary.json), [aggregate CSV](results/correction_budget/adult_gpu_2026-12-01/aggregate/summary.csv), [quality plot](results/correction_budget/adult_gpu_2026-12-01/aggregate/quality_vs_nfe.png), and [runtime plot](results/correction_budget/adult_gpu_2026-12-01/aggregate/sampling_runtime.png).
+- Full Heun 25 is faster, while Schedule 50 improves GPU default Trend on all three seeds. At matched 75 NFE, Full Heun 38 is faster than Schedule 50 and has higher mean AUROC. The schedule and central-window policies yield close quality results. These comparisons use one checkpoint and three sampling seeds per campaign.
+- In the published T-Drive runs, graph remasking raises raw validity from **61.03% to 87.00%** while lowering mean segments per row from **3.858 to 2.566**. Equal-cardinality validity remains unresolved. [Published aggregate data](results/tdrive_k300/published_aggregates.json).
+- [Final report PDF](report/main.pdf) and [LaTeX source](report/main.tex).
+- [Final Beamer PDF](presentation/presentation.pdf), [LaTeX source](presentation/presentation.tex), and [30-minute slide notes](presentation/speaker-notes.md).
+- [Study and viva guide](docs/study-guide.md) with derivations and 25 questions.
 
 ## Reproduce the Adult CPU comparison
 
@@ -78,7 +81,21 @@ All 24 draws use one regular Adult checkpoint and three sampling seeds. The rand
 
 At 75 versus 99 calls, the schedule policy saves 24.24% of denoiser calls and had 12.54% lower mean sampling time in this CPU experiment. The timer covers generation and output transfer, ending before inverse transforms and evaluation. The 49-call baseline took less time and had slightly lower mean Shape error. The schedule policy had lower mean Trend errors. Shorter grids also change the numerical discretization and stochastic churn. Isolating the categorical grid's effect, establishing quality equivalence, and generalizing speed or quality across hardware and checkpoints require separate tests.
 
-## Run the full-table Adult benchmark on a GPU
+## Reproduce the full-table Adult benchmark on Kaggle
+
+The [Kaggle notebook](experiments/Adult_Full_Table_Kaggle_GPU.ipynb) runs the six-policy GPU smoke test followed by seeds 401, 502 and 603. Use a Kaggle Tesla T4 Linux x86-64 runtime with CPython 3.13. Request the verified offline bundle from the project team through the private checkpoint handoff. It contains the recorded benchmark source at commit `d48e2ff`, the regular epoch-8000 checkpoint and configuration, the original UCI Adult files, and the 34 package wheels used for the benchmark. The notebook checks the input and environment before sampling.
+
+Verify the private bundle SHA-256 in PowerShell:
+
+```powershell
+if ((Get-FileHash 'tabdiff-adult-kaggle-offline.zip' -Algorithm SHA256).Hash -ne '324BA002684A25A9CB41830CDE48153972AD5201686CD0F6934B1B5F53480304') {
+    throw 'Kaggle offline bundle SHA-256 mismatch.'
+}
+```
+
+Create a private Kaggle dataset from the offline ZIP. Attach it to the notebook via **Add Input**, choose the T4 accelerator, leave Internet off, and select **Save Version → Save & Run All**. Download the three per-seed JSON/CSV files, configuration, and combined figures from **Output → adult-epoch8000-full-v1**. This benchmark uses the epoch-8000 checkpoint for inference. The recorded GPU artifacts can be inspected directly in the repository.
+
+### Colab workflow
 
 Open [the Colab notebook](experiments/Adult_Full_Table_GPU.ipynb). From the local `submission-ready` checkout, package the tracked source with the following PowerShell command. This works before the branch is published.
 
@@ -94,7 +111,9 @@ git archive --format=zip --output=workspace/tabdiff-adult-gpu-source.zip HEAD ex
 
 The 49, 50, 75 and 99 NFE budgets are per batch. At batch size 2,048 they correspond to 784, 800, 1,200 and 1,584 calls per full table. Runtime includes generation and transfer to CPU. It excludes warm-up, decoding and metric computation. One seed gives no across-seed standard deviation. Interpret quality and runtime within this checkpoint, dataset and GPU setup, using the paired comparisons against both Full Heun 25 and the central window.
 
-## Analyze T-Drive on authorized storage
+## T-Drive provenance and authorized reproduction
+
+The submission reports [aggregate metrics from commit 1285b9f](https://github.com/rider9600/Project_tabdiff/blob/1285b9f4aa73476ca4e10bc5e202422da9f41009/results/tdrive_k300/evaluation.json). The reproduction command below applies within the separately authorized T-Drive environment.
 
 Use the T-Drive validity and Markov functions from [the audited Abhay commit `956c1ec`](https://github.com/rider9600/Project_tabdiff/tree/956c1ecfcada96d5f080a8efdf7d544d735fdd6a). In a separate checkout with that Git object available, detach at the full SHA and verify the revision before running the analyzer.
 
@@ -119,4 +138,4 @@ The [staged notebooks](experiments/stages) and [auto-resume notebook](experiment
 
 ## Compile the LaTeX deliverables
 
-From `report/`, run `pdflatex -interaction=nonstopmode -halt-on-error main.tex` twice. From `presentation/`, run the same command with `presentation.tex` twice. The sources reference the committed figure and shared experiment table through relative paths.
+From `report/`, run `pdflatex -interaction=nonstopmode -halt-on-error main.tex` twice. From `presentation/`, run the same command with `presentation.tex` twice. The sources reference the committed results through relative paths. The report and the 22 core slides plus six backups are also available as compiled PDFs.

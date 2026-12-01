@@ -1,109 +1,162 @@
-﻿\documentclass[11pt,a4paper]{article}
-\usepackage[margin=1in]{geometry}
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm]{geometry}
 \usepackage{amsmath,amssymb,booktabs,graphicx,tabularx}
 \usepackage[hidelinks]{hyperref}
-\title{TabDiff Reproduction and Selective Numerical Correction}
+\hypersetup{pdftitle={TabDiff: Adult Reproduction, Selective Correction, and Road-Graph Sampling},
+            pdfauthor={DFMGAI Project Team}}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\cM}{\mathtt{MASK}}
+\title{TabDiff\\[2pt]\large Adult Reproduction, Selective Correction, and Road-Graph Sampling}
 \author{DFMGAI Project Team}
-\date{}
+\date{December 1, 2026}
 
 \begin{document}
 \maketitle
 \begin{abstract}
-TabDiff models numerical and categorical columns jointly through continuous-time diffusion. We audit the method and reproduce unconditional synthesis on Adult with an 8,000-epoch checkpoint. The stored run gives 0.76\% Shape error, 1.46\% Trend error, and 0.9135 downstream AUROC. An inference-only policy uses the learned noise schedules to reduce denoiser calls from 99 to 75 while keeping the categorical grid. In a three-seed Adult CPU pilot, mean Shape was 1.62\% for both policies and mean Trend changed from 3.39\% to 3.43\%. We compare against two matched-call baselines and rank ten follow-up research directions.
+We reproduce unconditional Adult synthesis with one independently trained TabDiff checkpoint and evaluate two inference changes. Selective numerical correction retains the 50-step mixed sampler and applies Heun at 25 selected steps. Across three full-table draws per policy on a Tesla T4, it uses 75 versus 99 denoiser calls per batch and lowers mean sampling time from 35.63 to 28.94 seconds. Mean default Trend error increases from 1.493\% to 1.511\% relative to full Heun. We derive a midpoint error bound for the angular quantity used to rank steps and compare the rule with shorter grids and fixed placements. In a separate T-Drive application, published aggregates show graph-aware remasking increasing drivable segment sets from 61.03\% to 87.00\%, alongside lower segment counts and weaker road-use agreement. The Adult evidence is conditional on one checkpoint. The T-Drive aggregates leave the role of shorter sets unresolved.
 \end{abstract}
 
-\section{Problem and paper context}
-Given exchangeable rows from a fixed schema, learn the joint distribution $p_0(x)$ on $\mathbb R^{D_n}\times\prod_{j=1}^{D_c}\{1,\ldots,K_j\}$. Unconditional synthesis draws new rows. Imputation samples selected coordinates conditionally on observed coordinates. Column marginals, cross-type relationships, and downstream utility can each fail independently. TabDDPM models Gaussian and multinomial noise in discrete time, CoDi uses coupled type-specific denoisers, and TabSyn performs Gaussian diffusion in an autoencoder's continuous latent space. TabDiff uses a shared denoiser on native feature types with a common continuous time and learned column-specific corruption rates. \cite{tabdiff,tabddpm,codi,tabsyn}
+\section{Problem statement and motivation}
+A tabular generator should preserve column distributions, relationships across types, and the ability to train a model useful on real records. Adult combines continuous measurements, discrete counts, and categorical attributes including an income label. In T-Drive, each row records a set of directed road segments. A set can match individual road frequencies yet fail to describe any drivable path. These cases motivate different interventions. In mixed Adult sampling we ask where expensive numerical correction is useful. In all-categorical road sampling we ask whether graph information can help revise partial results.
 
-\section{Method and implementation}
-\paragraph{Input representation.}
-The paper reports numerical mean filling, a separate category for categorical missingness, and quantile normalization of numerical columns. In the released pipeline, preprocessing and schema metadata live in \path{baseline_tabdiff/process_dataset.py} and \path{baseline_tabdiff/utils_train.py}. The latter fits a quantile transform from training values and keeps inverse transforms to recover the original units and labels. The model uses an indexed one-hot block of size $K_j+1$ for categorical column $j$, with one absorbing mask state $m_j$. Training treats the target as a column for unconditional synthesis. The benchmark treats rows as independent examples, with a known schema and category vocabulary. \cite[Sec.~2 and App.~D]{tabdiff}
+\section{Literature review and gaps}
+TabDDPM applies Gaussian and multinomial diffusion on a discrete grid. CoDi uses interacting type-specific models, and TabSyn performs score-based diffusion in a continuous autoencoder latent space \cite{tabddpm,codi,tabsyn}. TabDiff works with the native mixed state, shares a denoiser, and learns feature-wise schedules with a common continuous time \cite{tabdiff}. Absorbing masking builds on masked discrete diffusion \cite{mdlm}. EDM provides numerical preconditioning and an Euler--Heun solver \cite{edm}. The paper's step ablation changes both the number of numerical corrections and the categorical grid. It leaves the value of a particular correction placement open. Its unconstrained row generator also provides no built-in guarantee that a binary road set satisfies graph topology. Transactional modeling of trajectories motivates the road representation \cite{transactions}.
 
-\paragraph{Numerical forward process.}
-Let $t\in[0,1]$, $x_0$ be a clean row and $\epsilon_i\sim\mathcal N(0,1)$ independently. Numerical corruption is variance exploding,
-\[
- x_{t,i}=x_{0,i}+\sigma_i(t)\epsilon_i,\qquad
- \sigma_i(t)=\left[(1-t)\sigma_{\min}^{1/\rho_i}
-                       +t\sigma_{\max}^{1/\rho_i}\right]^{\rho_i}.
-\]
-The forward SDE has zero drift and diffusion coefficient $g_i(t)=\sqrt{2\sigma_i(t)\dot\sigma_i(t)}$. The implementation uses $\sigma_{\min}=0.002$, $\sigma_{\max}=80$, and parameterizes $\rho_i$ by a positive offset plus Softplus of a learned parameter. Softplus constrains the exponent. The exponent controls the curvature between fixed endpoints. The Gaussian prior at $t=1$ approximates the endpoint because high noise dominates the normalized signal. For a denoiser $D_i\approx\mathbb E[x_{0,i}\mid x_t]$, the Gaussian score relation is $\partial_i\log p_t(x_t)=(D_i-x_{t,i})/\sigma_i^2$. This yields the numerical probability-flow drift $\dot\sigma_i(x_{t,i}-D_i)/\sigma_i$. The solver follows this drift with the current categorical context. An alternative is variance-preserving corruption, which also attenuates the signal and requires a corresponding drift and loss. \cite[Eqs.~3--5 and 10]{tabdiff}
+\section{Original TabDiff formulation}
+A clean row is $X_0=(X_0^n,X_0^c)\in\R^{D_n}\times\prod_{j=1}^{D_c}\{1,\ldots,K_j\}$. Unconditional synthesis models the joint law; imputation conditions on observed coordinates. At common time $t$, the numerical and categorical corruptions are independent \emph{given the clean row}. Marginalizing the joint clean law can preserve dependencies across noisy columns. The shared reverse model receives both modalities.
 
-\paragraph{Categorical process.}
-Write $\alpha_j(t)=\exp[-\sigma_j^{\mathrm{cat}}(t)]$ for the survival probability. The clean category survives with probability $\alpha_j(t)$ and is replaced by $m_j$ with probability $1-\alpha_j(t)$. The ideal parameterization is $\alpha_j(t)=1-t^{k_j}$. In the code the mask probability is $\epsilon_{\min}+(1-\epsilon_{\min}-\epsilon_{\max})t^{k_j}$, so endpoints remain numerically bounded. Given a masked state at $t$ and $s<t$, conditioning on the clean class produces
-\[
- q(x_{s,j}\mid x_{t,j}=m_j,x_{0,j})
-  ={\rm Cat}\left(\frac{(1-\alpha_j(s))m_j+
-                            (\alpha_j(s)-\alpha_j(t))x_{0,j}}{1-\alpha_j(t)}\right).
-\]
-Both coefficients follow by conditioning on the event that masking has occurred by $t$. The denoiser substitutes its clean-class probabilities for $x_{0,j}$. Already revealed categories are copied in this reverse kernel. A structured categorical transition matrix could expose partial class information but would change the posterior and its computational cost. The numerical and categorical corruption kernels factorize given the clean row and time. The corrupted marginal can retain dependencies inherited from the clean distribution, and the reverse network reads all columns. \cite[Eqs.~1--2 and 6--11, App.~B]{tabdiff}
+\subsection{Numerical variance-exploding diffusion}
+Write $\Sigma(t)=\operatorname{diag}(\sigma_i^2(t))$. A marginal perturbation is
+\begin{equation}
+ Y_{t,i}=X^n_{0,i}+\sigma_i(t)\epsilon_i,\qquad
+ \epsilon_i\overset{\mathrm{iid}}{\sim}\mathcal N(0,1).
+\end{equation}
+For the VE SDE, $dY_{t,i}=g_i(t)dW_{t,i}$ with $g_i^2=(\sigma_i^2)'$. Thus the forward increment variance between $s$ and $t$ is $\sigma_i^2(t)-\sigma_i^2(s)$. The endpoint $\sigma_{\min}>0$ represents a small initial perturbation of clean data. The implemented per-feature power-mean schedule is
+\begin{equation}
+ \sigma_i(t)=\big[(1-t)\sigma_{\min}^{1/\rho_i}
+                   +t\sigma_{\max}^{1/\rho_i}\big]^{\rho_i}.
+\end{equation}
+The checkpoint configuration uses $\sigma_{\min}=0.002$, $\sigma_{\max}=80$ and $\sigma_d=1$ for EDM. Positive $\rho_i$ is enforced by an offset plus Softplus. It changes curvature while keeping the same endpoints. At high noise the sampler approximates the numerical terminal marginal by a Gaussian.
 
-\paragraph{Objective and network.}
-Training draws $t\sim U(0,1)$, corrupts both modalities, and optimizes $\theta$, $\rho_i$, and $k_j$ jointly. The numerical term is squared denoising error. The paper writes a noise-prediction term in Eq.~12, while the code computes EDM-weighted clean prediction error with $w_i=(\sigma_i^2+\sigma_d^2)/(\sigma_i\sigma_d)^2$. The categorical term is negative log probability of the true category on masked entries, weighted by $-\alpha'_j(t)/(1-\alpha_j(t))$. The copy branch contributes zero log loss on already revealed entries. The official settings start both modality weights at 1 and anneal the numerical weight linearly to zero. The column tokenizer feeds a Transformer encoder, a time-conditioned MLP on flattened tokens, a Transformer decoder, and per-column reconstruction heads. The released configuration uses two Transformer layers per stack, token width four, and an MLP time embedding of width 1,024. Cross-column information travels through attention and the shared MLP. Both tasks share parameters, so gradient conflict is possible and is a measurable hypothesis. \cite[Eqs.~9 and 12, App.~D]{tabdiff,edm}
+\subsection{Categorical absorbing-mask diffusion}
+Append mask state $\cM_j$ to each vocabulary. Set $\alpha_j(t)=\exp[-\sigma_j^{c}(t)]$ and
+\begin{equation}
+ q(C_{t,j}\mid X^c_{0,j})=\alpha_j(t)\delta_{X^c_{0,j}}
+                                    +(1-\alpha_j(t))\delta_{\cM_j}.
+\end{equation}
+The ideal survival curve is $1-t^{k_j}$. The implementation uses mask probability $\varepsilon_{\min}+(1-\varepsilon_{\min}-\varepsilon_{\max})t^{k_j}$ and a positive learned $k_j$. For $s<t$, conditional on being masked at $t$, the mass of revealing the clean class at $s$ is
+\begin{equation}
+ r_j(s,t)=\frac{\alpha_j(s)-\alpha_j(t)}{1-\alpha_j(t)}.
+\end{equation}
+The numerator is the probability the absorption time falls in $(s,t]$. The remaining mass $(1-\alpha_j(s))/(1-\alpha_j(t))$ stays masked. The model averages the reveal branch over predicted clean classes. An already revealed value is copied by this base reverse transition.
 
-\paragraph{Sampling and imputation.}
-Initialize numerical values from a Gaussian scaled by terminal $\sigma$ and categorical columns from masks. At each reverse step, optionally move to a slightly noisier state $\hat t$. Add Gaussian noise with per-column variance $\sigma_i(\hat t)^2-\sigma_i(t)^2$ and remask revealed categories with probability $1-\alpha_j(\hat t)/\alpha_j(t)$. This gives sampled categories another chance to change. Use one denoiser call for the numerical Euler predictor and categorical unmasking. The released sampler uses a second call at eligible nonterminal steps for the numerical Heun correction. It holds the pre-update categorical context fixed for that second call. For imputation the observed context is refreshed at the corresponding noise level. Classifier-free guidance combines an inpainting prediction from the joint model with an unconditional prediction from a smaller target-only model. With strength $\omega$, combine numerical estimates as $(1+\omega)D_{\rm cond}-\omega D_{\rm uncond}$ and combine categorical log scores in the same way before normalization. Guidance changes the sample distribution and may trade coverage for accuracy. The benchmark tests held-out target-column recovery, a specific missingness pattern. \cite[Alg.~2, Sec.~2.5, Apps.~B--D and F]{tabdiff}
+\subsection{Conditional Tweedie identity and numerical drift}
+Fix a noisy categorical state $c$. Differentiating the Gaussian mixture over clean rows yields
+\begin{align}
+ \nabla_y p_t(y\mid c) &=
+ \int \Sigma(t)^{-1}(x-y)\,q_t(y\mid x)\,p_t(x\mid c)\,dx,\\
+ \nabla_y\log p_t(y\mid c) &= \Sigma(t)^{-1}
+       \big(\E[X^n_0\mid Y_t=y,C_t=c]-y\big).
+\end{align}
+Here $p_t(x\mid c)$ in the integral denotes the law of the \emph{clean numerical} row given the noisy categories. The Gaussian kernel is independent of $c$ given that clean numerical row. Substituting into the VE probability-flow drift $-\dot\Sigma\nabla_y\log p_t/2$ gives feature drift $\dot\sigma_i(t)(y_i-D_i)/\sigma_i(t)$ at fixed noisy categorical context \cite{tweedie,edm,tabdiff}. The mixed sampler combines this numerical drift with discrete transitions and stochastic churn.
 
-\section{Published evidence and critical assessment}
-\paragraph{Experimental design and findings.}
-The paper evaluates Adult, Default, Shoppers, Magic, Beijing, News, and Diabetes. Its baselines span GANs, VAEs, an autoregressive language model, and diffusion. The authors trained with Adam for 8,000 epochs, batch 4,096, and default 50 sampling steps. Shape uses numerical KS and categorical total variation. Trend compares pairs through numerical correlations and categorical contingency structure. The paper also reports sample fidelity and coverage ($\alpha$-Precision and $\beta$-Recall), logistic detection, real-test XGBoost utility, target imputation, and balanced-split DCR. Appendix F states that the principal tables use repeated sampling from a checkpoint. The reported average Shape/Trend error for learned stochastic TabDiff is 1.17/1.80 versus 1.39/2.29 for fixed deterministic TabDiff. The paper's Adult 25-step result is already close to its 50-step result. Its guided Adult target-imputation AUROC is 0.932 versus 0.925 without guidance. The visualizations inspect marginals, pairwise correlation errors, and convergence. \cite[Sec.~4, Tables 1--5 and 12, Apps.~A and D--F]{tabdiff}
+\section{Training and sampling algorithms}
+\paragraph{Training.}
+Preprocessing fits numerical quantile transforms using training records and supplies inverse transforms for evaluation. The income target is modeled as a categorical column. Sample $t\sim U(0,1)$, corrupt both modalities, and use column tokens, Transformer encoding, a time-conditioned MLP, and a Transformer decoder with one prediction head per column \cite{tabdiff}. For each numerical coordinate, let $v=\sigma_i^2+\sigma_d^2$. EDM writes
+\begin{align}
+  D_i &= c_{\mathrm{skip},i} y_i
+       +c_{\mathrm{out},i}F_{\theta,i}(c_{\mathrm{in}}\odot y,c,t),\\
+ (c_{\mathrm{in},i},c_{\mathrm{skip},i},c_{\mathrm{out},i})
+      &= (v^{-1/2},\,\sigma_d^2/v,\,\sigma_i\sigma_d/\sqrt v).
+\end{align}
+The code uses weighted MSE $\sum_i c_{\mathrm{out},i}^{-2}(D_i-X_{0,i}^n)^2$. For each masked category it uses cross-entropy weighted by $-\alpha_j'(t)/(1-\alpha_j(t))$. A copied category contributes zero cross-entropy under the substitution parameterization. The learnable schedules and denoiser train jointly. The released trainer combines the losses with a configured modality weight schedule.
 
-\paragraph{A. Limitations the authors identify.}
-The discussion observes that XGBoost utility can be similar across generators with unequal distributional fidelity. Appendix F identifies room to optimize architecture and sampling latency, and shows that lower step counts trade quality for speed, especially at very low budgets. The paper reports baseline failures and variances separately from its own scores. Its results support empirical performance on the tested datasets and protocols. \cite[Sec.~4.3 and App.~F]{tabdiff}
+\paragraph{Sampling.}
+Start from high-noise numerical values and all categorical masks. Optional churn adds a Gaussian increment and remasks categories when moving to the noisier state $(\hat y,\hat c,\hat t)$. For example, the baseline categorical remask probability for a decided column is $1-\alpha_j(\hat t)/\alpha_j(t)$ when $\hat t\ge t$. Evaluate the joint denoiser once. Let $\Delta\sigma_i=\sigma_i(s)-\sigma_i(\hat t)$ and $d_i=(\hat y_i-D_i)/\sigma_i(\hat t)$. Use
+\begin{align}
+ y_i^{E}&=\hat y_i+\Delta\sigma_i\,d_i,\\
+ y_i^{H}&=\hat y_i+\tfrac12\Delta\sigma_i(d_i+d_i^E),
+ \qquad
+ d_i^E=\frac{y_i^E-D_i(y^E,\hat c,s)}{\sigma_i(s)}.
+\end{align}
+The first evaluation also supplies logits for the categorical reverse step. The second evaluation uses the same pre-unmask categorical context $\hat c$ and contributes only its numerical output. The terminal step uses Euler because the correction slope would divide by zero. The paper also studies conditional imputation with an observed context and target-only guidance \cite{tabdiff}. Our Adult comparison measures unconditional synthesis.
 
-\paragraph{B. Limitations inferred from the design.}
-One scalar exponent per column limits schedule shapes and a shared $t$ couples when columns reveal information. Independent conditional corruption avoids a joint transition matrix, while shifting dependency modeling to the reverse network. Gaussian perturbation in quantile space is cheap and tractable, but the inverse empirical transform and any integer recovery can affect extremes and atoms. Masking discards all category information at once and per-column heads have size proportional to cardinality. Self-attention scales quadratically in column count and the flattened MLP binds the checkpoint to a fixed schema. Denoising cost grows with sampling steps and conditional guidance adds another network. The row-level model has no explicit foreign keys, ordering over rows, or hard domain constraints. Fixed numerical/categorical weighting and normalization encode choices about whose errors matter. DCR tests relative proximity and supplies no formal privacy guarantee. Pairwise averages can hide high-order, rare-group, or conditional errors. \cite{tabdiff,alaa,clava,constraints}
-
-\paragraph{C. Hypotheses that require evidence.}
-Rare categories may receive too few effective denoising updates. Numerically sparse or heavy-tailed columns may benefit from an explicit atom or tail model. Context-dependent corruption might make dependencies easier to learn or merely encode clean-row information that the sampler cannot recover. Correlated masks could help when blocks are related or erase the most informative context simultaneously. Wider schemas, very small datasets, and shifted or nonrandom missingness could expose weaknesses that the published experiments do not isolate. Use simulated truth, frequency-stratified metrics, and held-out real splits to distinguish these explanations.
-
-\section{Local Adult reproduction}
-The stored run uses a staged 8,000-epoch Adult checkpoint. The archive contains regular and EMA model weights and two generated tables of 32,561 rows. Adult has 48,842 total rows in the paper, including the 16,281-row test set. The authors select the checkpoint with the lowest training loss and report repeated draws. The committed local scores are point estimates at epoch 8,000. \cite[Apps.~A, D and F]{tabdiff}
-\begin{center}
-\begin{tabular}{lrrr}
+\section{Adult reproduction}
+The registered UCI Adult split contains 32,561 train and 16,281 test rows \cite{adult}. We archive one 8,000-epoch run and use its regular checkpoint for sampler comparisons. Table~\ref{tab:repro} distinguishes the published reference from locally archived results. The paper reports learned feature schedules across seven datasets. Its Adult step ablation reports 0.62/1.50\% Shape/Trend at 25 steps and 0.63/1.49\% at 50 steps \cite[Tables 1, 2 and 12]{tabdiff}. Those published numbers use the authors' protocol.
+\begin{table}[htbp]
+\centering
+\caption{Published Adult reference and our archived reproduction. Shape and Trend are errors.}
+\label{tab:repro}
+\begin{tabular}{@{}lrrr@{}}
 \toprule
-Metric & Paper & Local epoch 8,000 & Local EMA \\
+Metric & Paper & Regular & EMA\\
 \midrule
-Shape error (\%) & $0.63\pm0.05$ & 0.76 & 0.80 \\
-Trend error (\%) & $1.49\pm0.16$ & 1.46 & 1.60 \\
-XGBoost AUROC & $0.912\pm0.002$ & 0.9135 & 0.9138 \\
-Logistic detection & 0.9950 & 0.9788 & 0.9850 \\
-$\alpha$-Precision (\%) & 99.02 & 98.80 & 99.09 \\
-$\beta$-Recall (\%) & 51.64 & 54.40 & 54.81 \\
-DCR (\%) & 50.10 & 73.90 & 73.93 \\
+Shape (\%) & 0.63 & 0.76 & 0.80\\
+Trend (\%) & 1.49 & 1.46 & 1.60\\
+XGBoost AUROC & 0.912 & 0.9135 & 0.9138\\
 \bottomrule
 \end{tabular}
-\end{center}
-The authors use SynthCity for $\alpha$/$\beta$, while the local evaluator uses its own approximation. The local DCR compares a 32,561-row reference pool with a 16,281-row test pool. The authors train and evaluate DCR on a separate equal split. Unequal pool sizes change nearest-neighbor opportunities, so the two DCR scores cannot establish a relative privacy result. The small AUROC difference is within the paper's reported sampling variability. The repository's evidence covers Adult unconditional generation. It leaves the other datasets, exact privacy protocol, imputation, and training-seed replication open. \cite[Tables 1--3 and 7--10]{tabdiff}
+\end{table}
+
+Our archived proximity and coverage calculations use different references or implementations from the paper. For example, the local DCR pools are unequal (32,561 versus 16,281 rows), while the paper uses a balanced split. Nearest-neighbor comparisons do not establish a formal privacy guarantee. AUROC is a ranking measure on the real test set. It does not independently validate subgroup fidelity or calibration.
+
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=.8\linewidth]{density_plots.png}
-\caption{Real and synthetic Adult feature distributions from the archived 8,000-epoch run.}
+\includegraphics[width=.78\linewidth,height=.36\textheight,keepaspectratio]{density_plots.png}
+\caption{Real and generated Adult column distributions from the archived epoch-8,000 reproduction.}
 \end{figure}
 
 \input{correction_experiment}
-\appendix
-\input{research_agenda}
+
+\section{T-Drive road transactions and graph-aware remasking}
+\label{sec:tdrive}
+Abhay's workstream map-matches Beijing taxi traces to a directed road graph and represents each trip as a binary transaction over 300 frequently traversed segments \cite{tdrive,physical,transactions,abhayreport}. Each indicator is a categorical feature with states off, on, and a diffusion mask. The table has no numerical coordinates. The prepared train, validation and test splits contain 29,378, 4,566 and 8,761 transactions, separated by taxi. The representation discards traversal order and repeated visits. The published evaluator counts a nonempty set as drivable if its active edges form a single simple directed path, including singleton edges. It reports gaps, branching, and cycles separately.
+
+For a partial row, let $x^+_e$ indicate a decided on-segment. Let $A_{\rm out}$ and $A_{\rm in}$ be binary edge--node incidence matrices. Products $x^+ A_{\rm out}$ and $x^+ A_{\rm in}$ give active outgoing and incoming degrees. The rule flags decided columns involved in branches, at boundaries of disconnected pieces, or off-segments that could bridge pieces. Given flag $F_e\in\{0,1\}$, nominal baseline remask probability $m_e$, and strength $\lambda$, use
+\begin{equation}
+ m'_e=m_e+(1-m_e)\lambda F_e.
+\end{equation}
+The sampler remasks decided values with the resulting probability, then applies the trained categorical reverse model. The update gives the denoiser another chance to choose on or off. It introduces no hard path constraint or transition-balance argument that would establish preservation of the original model distribution. Sparse on-indicators make removal a plausible route to higher validity. The experiment does not identify the contribution of that mechanism.
+
+\section{Published T-Drive results and limitations}
+The published test aggregates at epoch 750 compare default, random remask and graph remask at reported strength $0.1$, across TabDiff sampling seeds 10--12. The published validation record and report document the choice of checkpoint and strength \cite{tdriveeval,tdrivesel,abhayreport}. We recompute summary rates only from these published aggregates. Table~\ref{tab:roads} averages the run-level summaries except the validity and gap rates, which use pooled counts reconstructed from rounded proportions with a unique compatible count at 8,761 rows per draw. The real reference uses one split. Other methods use three draws.
+\begin{table}[htbp]
+\centering
+\caption{Published T-Drive test aggregates. Road $\rho$ is busy-road Spearman correlation, Item Jaccard is frequent-itemset overlap, and copy tracks exact training transactions.}
+\label{tab:roads}
+\small
+\resizebox{\linewidth}{!}{\input{../results/tdrive_k300/table.tex}}
+\end{table}
+
+Graph remasking raises validity from 61.03\% to 87.00\% while mean segment count falls from 3.858 to 2.566, busy-road $\rho$ falls from 0.814 to 0.519, and train-copy share rises from 46.96\% to 62.23\%. Random remasking reaches 62.60\% with mean segment count 3.854. The published report gives realized remask rates of 0.49\% for random and 0.16\% for graph, so this comparison does not match realized remasking intensity or final cardinality. Markov reaches 100\% validity by construction with 92.75\% exact training copies. The high exact-match rate of the real test transactions also illustrates the effect of a sparse representation. These overlap rates are descriptive.
+
+For cardinality $K=|E_x|$ and validity event $V$,
+\[
+ \Pr(V)=\sum_k \Pr(V\mid K=k)\Pr(K=k).
+\]
+The aggregate increase could reflect changes in either factor. Empty-row rates are 0.37\% for default and 0.79\% for graph. Conditioning on nonempty rows still gives 61.25\% and 87.69\%, respectively. Empty rows alone cannot account for the increase, and this comparison still includes singletons. The published data do not identify equal-cardinality validity, validity at $K\ge2$, cardinality-standardized validity, or a length-matched random-deletion control. These analyses require authorized row-level evidence. The T-Drive data policy restricts redistribution, and this submission carries only published summaries \cite{tdrivepolicy}.
+
+\section{Conclusions, contributions and reproducibility}
+The Adult workstream reproduced the archived Adult run, implemented the inference-only correction budget, and froze 24 CPU comparisons and 18 GPU comparisons. The T-Drive workstream led by Abhay contributed road transactions, the graph-aware sampler, and its published evaluation. Reducing from 99 to 75 calls per batch retained the 50-step grid and lowered measured GPU time by 18.8\%, with small increases in measured fidelity errors relative to full Heun. The 49-call baseline was faster, and the 75-call matched controls offer competing quality trade-offs. Sampling seeds estimate variation conditional on the checkpoint, not training-to-training uncertainty.
+
+The repository stores the exact Adult manifests, software settings, hook counts, aggregate tables, and plots. The README records the checkpoint checksum and trusted access procedure, CPU setup, and Kaggle workflow. The benchmark uses public UCI Adult files, a private checkpoint archive, and seeded policy order. The T-Drive published summary is pinned to its source commit. The report and slides compile from repository-relative sources with pdfLaTeX.
 
 \begin{thebibliography}{99}
-\bibitem{tabdiff} Shi et al. \href{https://proceedings.iclr.cc/paper_files/paper/2025/file/5c882988ce5fac487974ee4f415b96a9-Paper-Conference.pdf}{TabDiff: A Mixed-Type Diffusion Model for Tabular Data Generation}. ICLR, 2025. \href{https://github.com/MinkaiXu/TabDiff}{Official implementation}.
-\bibitem{tabddpm} Kotelnikov et al. \href{https://proceedings.mlr.press/v202/kotelnikov23a.html}{TabDDPM: Modelling Tabular Data with Diffusion Models}. ICML, 2023.
-\bibitem{codi} Lee et al. \href{https://proceedings.mlr.press/v202/lee23i.html}{CoDi: Co-evolving Contrastive Diffusion Models for Mixed-type Tabular Synthesis}. ICML, 2023.
-\bibitem{tabsyn} Zhang et al. \href{https://arxiv.org/abs/2310.09656}{Mixed-Type Tabular Data Synthesis with Score-based Diffusion in Latent Space}. ICLR, 2024.
-\bibitem{edm} Karras et al. \href{https://arxiv.org/abs/2206.00364}{Elucidating the Design Space of Diffusion-Based Generative Models}. NeurIPS, 2022.
-\bibitem{ays} Sabour et al. \href{https://arxiv.org/abs/2404.14507}{Align Your Steps: Optimizing Sampling Schedules in Diffusion Models}. ICML, 2024.
-\bibitem{dpm} Lu et al. \href{https://arxiv.org/abs/2206.00927}{DPM-Solver: A Fast ODE Solver for Diffusion Probabilistic Model Sampling in Around 10 Steps}. NeurIPS, 2022.
-\bibitem{adaptive} Kemperman and Ambrogioni. \href{https://arxiv.org/abs/2610.03034}{Adaptive Second-Order Solvers for Fast Stochastic Diffusion Sampling}. Preprint, 2026.
-\bibitem{nonisotropic} Voleti et al. \href{https://arxiv.org/abs/2210.12254}{Score-based Denoising Diffusion with Non-Isotropic Gaussian Noise Models}. 2022.
-\bibitem{remdm} Wang et al. \href{https://arxiv.org/abs/2503.00307}{Remasking Discrete Diffusion Models with Inference-Time Scaling}. 2025.
-\bibitem{vdm} Kingma et al. \href{https://arxiv.org/abs/2107.00630}{Variational Diffusion Models}. NeurIPS, 2021.
-\bibitem{minsnr} Hang et al. \href{https://arxiv.org/abs/2303.09556}{Efficient Diffusion Training via Min-SNR Weighting Strategy}. ICCV, 2023.
-\bibitem{improvedddpm} Nichol and Dhariwal. \href{https://proceedings.mlr.press/v139/nichol21a.html}{Improved Denoising Diffusion Probabilistic Models}. ICML, 2021.
-\bibitem{mtabgen} Villaizán-Vallelado et al. \href{https://arxiv.org/abs/2407.02549}{Diffusion Models for Tabular Data Imputation and Synthetic Data Generation}. 2024.
-\bibitem{constraints} Stoian et al. \href{https://arxiv.org/abs/2402.04823}{How Realistic Is Your Synthetic Data? Constraining Deep Generative Models for Tabular Data}. ICLR, 2024.
-\bibitem{alaa} Alaa et al. \href{https://proceedings.mlr.press/v162/alaa22a.html}{How Faithful Is Your Synthetic Data?}. ICML, 2022.
-\bibitem{clava} Pang et al. \href{https://arxiv.org/abs/2405.17724}{ClavaDDPM: Multi-relational Data Synthesis with Cluster-guided Diffusion Models}. NeurIPS, 2024.
-\bibitem{softmax} Grave et al. \href{https://proceedings.mlr.press/v70/grave17a.html}{Efficient Softmax Approximation for GPUs}. ICML, 2017.
-\bibitem{d3pm} Austin et al. \href{https://arxiv.org/abs/2107.03006}{Structured Denoising Diffusion Models in Discrete State-Spaces}. NeurIPS, 2021.
+\bibitem{tabdiff} J. Shi, M. Xu, H. Hua, H. Zhang, S. Ermon, and J. Leskovec. \href{https://proceedings.iclr.cc/paper_files/paper/2025/file/5c882988ce5fac487974ee4f415b96a9-Paper-Conference.pdf}{TabDiff: A Mixed-Type Diffusion Model for Tabular Data Generation}. ICLR, 2025. \href{https://github.com/MinkaiXu/TabDiff}{Official code}.
+\bibitem{tabddpm} A. Kotelnikov et al. \href{https://proceedings.mlr.press/v202/kotelnikov23a.html}{TabDDPM: Modelling Tabular Data with Diffusion Models}. ICML, 2023.
+\bibitem{codi} C. Lee et al. \href{https://proceedings.mlr.press/v202/lee23i.html}{CoDi: Co-evolving Contrastive Diffusion Models for Mixed-type Tabular Synthesis}. ICML, 2023.
+\bibitem{tabsyn} H. Zhang et al. \href{https://arxiv.org/abs/2310.09656}{Mixed-Type Tabular Data Synthesis with Score-based Diffusion in Latent Space}. ICLR, 2024.
+\bibitem{mdlm} S. S. Sahoo et al. \href{https://proceedings.neurips.cc/paper_files/paper/2024/hash/eb0b13cc515724ab8015bc978fdde0ad-Abstract.html}{Simple and Effective Masked Diffusion Language Models}. NeurIPS, 2024.
+\bibitem{edm} T. Karras et al. \href{https://proceedings.neurips.cc/paper_files/paper/2022/hash/a98846e9d9cc01cfb87eb694d946ce6b-Abstract.html}{Elucidating the Design Space of Diffusion-Based Generative Models}. NeurIPS, 2022.
+\bibitem{tweedie} B. Efron. \href{https://doi.org/10.1198/jasa.2011.tm11181}{Tweedie's Formula and Selection Bias}. JASA, 2011.
+\bibitem{adult} B. Becker and R. Kohavi. \href{https://doi.org/10.24432/C5XW20}{Adult}. UCI Machine Learning Repository, 1996.
+\bibitem{tdrive} J. Yuan et al. \href{https://www.microsoft.com/en-us/research/publication/t-drive-trajectory-data-sample/}{T-Drive trajectory data sample and T-Drive: driving directions based on taxi trajectories}. ACM SIGSPATIAL, 2010.
+\bibitem{physical} J. Yuan, Y. Zheng, X. Xie, and G. Sun. \href{https://www.microsoft.com/en-us/research/publication/driving-with-knowledge-from-the-physical-world/}{Driving with Knowledge from the Physical World}. KDD, 2011.
+\bibitem{transactions} P. R. Rathan, P. K. Reddy, and A. Mondal. \href{https://doi.org/10.1007/s10619-021-07366-7}{A framework for discovering popular paths using transactional modeling and pattern mining}. Distributed and Parallel Databases, 2022.
+\bibitem{abhayreport} Project team, Abhay workstream. \href{https://github.com/rider9600/Project_tabdiff/blob/Abhay/docs/report/main.tex}{T-Drive report and method}, read December 1, 2026.
+\bibitem{tdriveeval} Project team. \href{https://github.com/rider9600/Project_tabdiff/blob/1285b9f4aa73476ca4e10bc5e202422da9f41009/results/tdrive_k300/evaluation.json}{Published T-Drive evaluation aggregates}, commit \texttt{1285b9f}.
+\bibitem{tdrivesel} Project team. \href{https://github.com/rider9600/Project_tabdiff/blob/1285b9f4aa73476ca4e10bc5e202422da9f41009/results/tdrive_k300/validation/checkpoint_selection.json}{T-Drive checkpoint selection record}, commit \texttt{1285b9f}.
+\bibitem{tdrivepolicy} Project team. \href{https://github.com/rider9600/Project_tabdiff/blob/1285b9f4aa73476ca4e10bc5e202422da9f41009/DATA.md}{T-Drive data card and redistribution policy}, commit \texttt{1285b9f}.
 \end{thebibliography}
 \end{document}
-

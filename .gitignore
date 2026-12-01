@@ -21,7 +21,13 @@ tabdiff_complete_results.zip
 **/ckpt/*
 results/**/*.csv
 !results/correction_budget/adult_submission_2026-11-29.csv
+!results/correction_budget/adult_cpu_aggregate.csv
+!results/correction_budget/adult_gpu_2026-12-01/full_seed_*.csv
+!results/correction_budget/adult_gpu_2026-12-01/smoke_gpu.csv
+!results/correction_budget/adult_gpu_2026-12-01/aggregate/summary.csv
 *.pdf
+!report/main.pdf
+!presentation/presentation.pdf
 *.aux
 *.log
 *.nav

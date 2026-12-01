@@ -1,0 +1,15 @@
+% Derived from published T-Drive aggregates.
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Policy & Valid (\%) & Gaps (\%) & Seg./row & Road $\rho$ & Item Jaccard & Copy (\%) \\
+\midrule
+Real test & 100.00 & 0.00 & 4.257 & 0.872 & 0.603 & 98.74 \\
+Independent & 5.83 & 92.21 & 4.278 & 0.912 & 0.000 & 0.06 \\
+Markov & 100.00 & 0.00 & 4.305 & 0.925 & 0.509 & 92.75 \\
+Default & 61.03 & 36.88 & 3.858 & 0.814 & 0.102 & 46.96 \\
+Random remask & 62.60 & 35.20 & 3.854 & 0.809 & 0.109 & 48.50 \\
+Graph remask & 87.00 & 11.79 & 2.566 & 0.519 & 0.026 & 62.23 \\
+DiffTraj fine-tuned & 83.78 & 8.27 & 3.861 & 0.622 & 0.335 & 62.93 \\
+DiffTraj scratch & 70.83 & 13.67 & 3.704 & 0.577 & 0.024 & 49.41 \\
+\bottomrule
+\end{tabular}
