@@ -101,31 +101,30 @@ with the right kind of noise for each column type, and learns how fast each colu
 
 \begin{frame}{TabDiff: training, sampling and results}
 \begin{columns}[T]
-\column{0.5\textwidth}
+\column{0.48\textwidth}
 \textbf{Training}
-\begin{itemize}
+\begin{itemize}\setlength{\itemsep}{0.4em}
   \item Noise a real row at a random $t$
   \item Transformer predicts the clean row
   \item Loss = MSE (numbers) + cross-entropy on masked cells
 \end{itemize}
+\column{0.52\textwidth}
 \textbf{Sampling}
-\begin{itemize}
+\begin{itemize}\setlength{\itemsep}{0.4em}
   \item Start fully masked + noise, denoise in 50 steps
   \item \textbf{Stochastic sampler:} slightly re-noise before each step, so a wrong early choice can be re-masked and redone
   \item Classifier-free guidance for imputation
 \end{itemize}
-\column{0.5\textwidth}
-\textbf{Results (7 UCI datasets, 8 baselines)}\\[0.4em]
-\begin{tabular}{@{}ll@{}}
-\toprule
-22.6\% & lower Trend error \\
-13.3\% & lower Shape error \\
-15\%   & smaller ML-efficiency gap \\
-+5.6\% & imputation vs XGBoost \\
-\bottomrule
-\end{tabular}\\[0.6em]
-{\small Best on correlations on all 7 datasets.}
 \end{columns}
+\vspace{0.9em}
+\textbf{Results} \hfill {\small 7 UCI datasets, 8 baselines}\\[0.3em]
+\begin{tikzpicture}[stat/.style={fill=soft,rounded corners=4pt,minimum width=0.225\textwidth,minimum height=2.2cm,text width=0.2\textwidth,align=center,anchor=north west}]
+  \node[stat] at (0.0\textwidth,0) {{\LARGE\bfseries\color{accent}22.6\%}\\[0.3em]{\small lower Trend error}};
+  \node[stat] at (0.25\textwidth,0) {{\LARGE\bfseries\color{accent}13.3\%}\\[0.3em]{\small lower Shape error}};
+  \node[stat] at (0.5\textwidth,0) {{\LARGE\bfseries\color{accent}15\%}\\[0.3em]{\small smaller ML-efficiency gap}};
+  \node[stat] at (0.75\textwidth,0) {{\LARGE\bfseries\color{accent}+5.6\%}\\[0.3em]{\small imputation vs XGBoost}};
+\end{tikzpicture}\\[0.5em]
+{\small Best on correlations on all 7 datasets.}
 \end{frame}
 
 % ================================================================== 5. problem statement
@@ -223,12 +222,12 @@ $e_3$ & 3 & 3rd\\
 \begin{frame}{Monotone and anti-monotone measures}
 \begin{columns}[T]
 \column{0.5\textwidth}
+\textbf{Monotone} (order-preserving)\\
+{\small $X \subseteq Y \Rightarrow f(X) \le f(Y)$: a bigger set never scores lower}\\[0.3em]
+{\small e.g.\ total length of a set of roads}\\[0.6em]
 \textbf{Anti-monotone} (order-reversing)\\
 {\small $X \subseteq Y \Rightarrow f(Y) \le f(X)$: a bigger set never scores higher}\\[0.3em]
-{\small e.g.\ \textbf{support} (how many trips contain a set of roads)}\\[0.6em]
-\textbf{Monotone} (order-preserving)\\
-{\small $X \subseteq Y \Rightarrow f(X) \le f(Y)$}\\[0.3em]
-{\small e.g.\ total length of a set of roads}
+{\small e.g.\ \textbf{support} (how many trips contain a set of roads)}
 \column{0.5\textwidth}
 \textbf{Toy example (5 trips)}\\[0.3em]
 \begin{tabular}{@{}lc@{}}
@@ -345,62 +344,109 @@ road transactions are, which is why this transaction model works.}
 % ================================================================== 12. dimensionality and the table
 \begin{frame}{From 76,592 roads to a 300-column table}
 \begin{columns}[T]
-\column{0.5\textwidth}
+\column{0.48\textwidth}
 \textbf{Very high dimensionality}
-\begin{itemize}
+\begin{itemize}\setlength{\itemsep}{0.4em}
   \item One column per road would mean \textbf{76,592 columns}, almost all 0
   \item Not trainable on our compute (one 11 GB GPU, 6 h jobs)
 \end{itemize}
+\column{0.52\textwidth}
 \textbf{So we restricted it}
-\begin{itemize}
+\begin{itemize}\setlength{\itemsep}{0.4em}
   \item A \textbf{4 km $\times$ 4 km} window around the busiest area
   \item The \textbf{300 most-used road segments} as columns
-  \item Trips cut at loops (Reddy's rule) and clipped to these roads; pieces $\ge$ 2 roads
+  \item Trips cut at loops (Reddy's rule) and clipped to these roads
 \end{itemize}
-\column{0.5\textwidth}
+\end{columns}
+\vspace{1.1em}
 \textbf{The table}\\[0.3em]
-\begin{tabular}{@{}ll@{}}
+\begin{tikzpicture}[stat/.style={fill=soft,rounded corners=4pt,minimum width=0.225\textwidth,minimum height=1.9cm,text width=0.2\textwidth,align=center,anchor=north west}]
+  \node[stat] at (0\textwidth,0) {{\LARGE\bfseries\color{accent}42,705}\\[0.3em]{\small trip pieces (rows)}};
+  \node[stat] at (0.25\textwidth,0) {{\LARGE\bfseries\color{accent}300 + 1}\\[0.3em]{\small categorical + numerical columns}};
+  \node[stat] at (0.5\textwidth,0) {{\LARGE\bfseries\color{accent}4.3}\\[0.3em]{\small roads per row (median 3)}};
+  \node[stat] at (0.75\textwidth,0) {{\LARGE\bfseries\color{accent}70/10/20}\\[0.3em]{\small train / val / test, split by taxi}};
+\end{tikzpicture}
+\\[0.5em]
+{\small Rows 29,378 / 4,566 / 8,761. Taxi id, time and coordinates are \emph{not} given to the model.}
+\end{frame}
+
+% ================================================================== 14. stochastic sampling and our churn
+\begin{frame}{Stochastic sampling: churn and reveal}
+\begin{columns}[T]
+\column{0.47\textwidth}
+\textbf{Every one of the 50 steps does two things}\\[0.6em]
+\begin{center}
+\begin{tikzpicture}[font=\small,
+  st/.style={draw=accent,rounded corners=3pt,fill=soft,minimum height=1.0cm,text width=3.6cm,align=center}]
+  \node[st] (c) {\textbf{1. Churn}\\ filled cells may go back to \texttt{[MASK]}};
+  \node[st,below=0.7cm of c] (r) {\textbf{2. Reveal}\\ model predicts the masked cells, some get filled};
+  \draw[-{Stealth},thick] (c) -- (r);
+  \draw[-{Stealth},thick,accent] (r.east) -- ++(0.5,0) |- node[pos=0.25,right,font=\scriptsize]{next step} (c.east);
+\end{tikzpicture}
+\end{center}
+\vspace{0.4em}
+{\small In TabDiff, churn gives \emph{every} filled cell the same small chance $p$ of being re-masked, at random.}
+\column{0.51\textwidth}
+\textbf{Our change: graph-aware churn}\\[0.4em]
+\keybox{\centering $p' \;=\; p \;+\; (1-p)\cdot s\cdot \mathbf{1}_{\text{flagged}}$}\\[0.3em]
+{\small
+\textbf{flagged} = the road map says this cell breaks the trip (fork, loose end of a broken trip, missing bridge). Unflagged cells keep $p$.}\\[0.7em]
+\textbf{Strength $s$} sets how hard a flagged cell is pushed back to \texttt{[MASK]}:\\[0.3em]
+\begin{tabular}{@{}cl@{}}
 \toprule
-rows & 42,705 trip pieces \\
-categorical & \textbf{300} (road used: 0/1) \\
-numerical & \textbf{1} (length in km) \\
-roads per row & median 3, mean 4.3 \\
-split (by taxi) & 70 / 10 / 20 \\
- & 29,378 / 4,566 / 8,761 \\
+$s$ & chance $p'$ of a flagged cell (if $p=0$) \\
+\midrule
+0 & 0, the default sampler \\
+0.1 & 10\% per step \\
+0.5 & 50\% per step \\
+1 & always re-masked \\
 \bottomrule
-\end{tabular}\\[0.5em]
-{\small Taxi id, time and coordinates are \emph{not} given to the model.}
+\end{tabular}
 \end{columns}
 \end{frame}
 
-% ================================================================== 13. training setup
-\begin{frame}{Training setup}
-\small
+
+% ================================================================== 15. graph-aware sampler: when an edge is flagged
+\begin{frame}{Graph-aware sampler: when do we flag a road?}
+\textbf{Idea:} at every step, check the half-built trip against the road map. Cells the map says are wrong are \textbf{flagged}, and only they get the higher re-mask chance $p' = p + (1-p)\,s$.
+\vspace{0.3em}
 \begin{columns}[T]
-\column{0.5\textwidth}
-\begin{tabular}{@{}ll@{}}
-\toprule
-GPU & RTX 2080 Ti (11 GB), Ada \\
-batch size & 1,024 (4,096: out of memory) \\
-optimiser & Adam, lr $10^{-3}$ \\
-lr schedule & reduce on plateau ($\times0.9$) \\
-EMA & 0.997 \\
-model & 2 transformer layers, 1 head \\
-noise steps & 50 (sampling) \\
-\bottomrule
-\end{tabular}
-\column{0.5\textwidth}
-\begin{tabular}{@{}ll@{}}
-\toprule
-epochs & 2,000 (default 8,000 $\approx$ 55 h) \\
-speed & \textasciitilde28 s / epoch \\
-GPU time & 17.85 h over 3 jobs \\
-checkpoints & every 250 epochs \\
-chosen & \textbf{epoch 750} (validation) \\
-\bottomrule
-\end{tabular}\\[0.8em]
-{\small Jobs stop at 6 h, so each job resumed from the last checkpoint.}
+\column{0.32\textwidth}
+\textbf{1. Fork}\\[0.2em]
+\parbox[t][3.0em][t]{\linewidth}{\small two chosen roads leave (or enter) the \emph{same} intersection}\\[0.2em]
+\begin{center}
+\begin{tikzpicture}[>={Stealth},n/.style={circle,fill=navy,inner sep=1.6pt},r/.style={very thick,bad},g/.style={very thick,accent}]
+  \useasboundingbox (-0.1,-0.7) rectangle (2.5,0.7);
+  \node[n] (a) at (0,0) {}; \node[n] (b) at (1.2,0) {}; \node[n] (c) at (2.3,0.6) {}; \node[n] (d) at (2.3,-0.6) {};
+  \draw[g,->] (a) -- (b); \draw[r,->] (b) -- (c); \draw[r,->] (b) -- (d);
+\end{tikzpicture}
+\end{center}
+\parbox[t][2.0em][t]{\linewidth}{\small flag \textcolor{bad}{both} roads}
+\column{0.32\textwidth}
+\textbf{2. Loose end}\\[0.2em]
+\parbox[t][3.0em][t]{\linewidth}{\small the trip is in 2 or more separate pieces: flag the roads at the ends of each piece}\\[0.2em]
+\begin{center}
+\begin{tikzpicture}[>={Stealth},n/.style={circle,fill=navy,inner sep=1.6pt},r/.style={very thick,bad},g/.style={very thick,accent}]
+  \useasboundingbox (-0.1,-0.7) rectangle (2.5,0.7);
+  \node[n] (a) at (0,0) {}; \node[n] (b) at (1,0) {}; \node[n] (c) at (1.5,0) {}; \node[n] (d) at (2.5,0) {};
+  \draw[r,->] (a) -- (b); \draw[r,->] (c) -- (d);
+\end{tikzpicture}
+\end{center}
+\parbox[t][2.0em][t]{\linewidth}{\small flag the \textcolor{bad}{road at each piece end}}
+\column{0.32\textwidth}
+\textbf{3. Missing bridge}\\[0.2em]
+\parbox[t][3.0em][t]{\linewidth}{\small the trip is broken and a road that could join the pieces was set to ``off''}\\[0.2em]
+\begin{center}
+\begin{tikzpicture}[>={Stealth},n/.style={circle,fill=navy,inner sep=1.6pt},r/.style={very thick,bad,dashed},g/.style={very thick,accent}]
+  \useasboundingbox (-0.1,-0.7) rectangle (2.5,0.7);
+  \node[n] (a) at (0,0) {}; \node[n] (b) at (1,0) {}; \node[n] (c) at (1.5,0) {}; \node[n] (d) at (2.5,0) {};
+  \draw[g,->] (a) -- (b); \draw[r,->] (b) -- (c); \draw[g,->] (c) -- (d);
+\end{tikzpicture}
+\end{center}
+\parbox[t][2.0em][t]{\linewidth}{\small flag the \textcolor{bad}{``off'' road} so the model can switch it on}
 \end{columns}
+\vspace{0.3em}
+\tikz\node[fill=soft,rounded corners=3pt,inner sep=6pt,text width=0.96\textwidth]{\small Flagged cells are re-masked with the higher chance, then the \emph{model} decides again whether the road is 0 or 1. We never write a value ourselves. Same trained model, no retraining.};
 \end{frame}
 
 \end{document}
