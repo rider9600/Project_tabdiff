@@ -1,0 +1,350 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+
+% ------------------------------------------------------------------ look
+\usetheme{default}
+\usefonttheme{professionalfonts}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fadings,calc}
+
+\definecolor{navy}{HTML}{1B2430}
+\definecolor{accent}{HTML}{1F6FB2}
+\definecolor{soft}{HTML}{EAF2FA}
+\definecolor{good}{HTML}{2E8B57}
+\definecolor{bad}{HTML}{C0392B}
+
+\setbeamercolor{frametitle}{fg=navy}
+\setbeamercolor{normal text}{fg=navy}
+\setbeamercolor{structure}{fg=accent}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}{\color{accent}$\bullet$}
+\setbeamertemplate{footline}{%
+  \hfill\color{gray}\scriptsize\insertframenumber\hspace{1.2em}\vspace{0.8em}}
+
+\newcommand{\keybox}[1]{%
+  \begin{tikzpicture}\node[fill=soft,rounded corners=3pt,inner sep=6pt,text width=0.92\textwidth]{#1};\end{tikzpicture}}
+
+\begin{document}
+
+% ================================================================== 1. title (from Initial_Presentation)
+{\setbeamertemplate{footline}{}
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north,inner sep=0] at ($(current page.north)+(0,-0.1)$)
+    {\includegraphics[width=0.80\paperwidth]{tabdiff_overview.png}};
+  % white fade over the lower part of the figure, as in the initial deck
+  \fill[white,path fading=north] ($(current page.south west)+(0,4.6)$) rectangle ($(current page.east)+(0,0.9)$);
+  \fill[white] (current page.south west) rectangle ($(current page.south east)+(0,4.6)$);
+  \node[anchor=west,text=navy,font=\fontsize{54}{58}\selectfont\bfseries\rmfamily]
+    at ($(current page.south west)+(0.9,3.7)$) {TabDiff};
+  \node[anchor=west,text=navy,font=\Large]
+    at ($(current page.south west)+(0.9,2.45)$) {A mixed-type diffusion model for tabular data generation};
+  \node[anchor=west,text=gray,font=\normalsize]
+    at ($(current page.south west)+(0.95,1.8)$) {Shi, Xu, Hua, Zhang, Ermon, Leskovec \textperiodcentered{} ICLR 2025};
+  \node[anchor=west,text=navy,font=\normalsize]
+    at ($(current page.south west)+(0.9,0.7)$) {Gradient Gladiators: Abhay Sharma and Naveen Kumar};
+\end{tikzpicture}
+\end{frame}
+}
+
+% ================================================================== 2-4. TabDiff in three slides
+\begin{frame}{TabDiff (1/3): the problem it solves}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Why synthetic tables?}
+\begin{itemize}
+  \item More training data for small or imbalanced sets
+  \item Privacy: share data that keeps the statistics, not the people
+  \item Fill in missing values
+\end{itemize}
+\column{0.5\textwidth}
+\textbf{Why tables are hard}
+\begin{itemize}
+  \item Numbers and categories mixed in one row
+  \item Every column has its own distribution
+  \item Columns depend on each other
+\end{itemize}
+\end{columns}
+\vspace{1.2em}
+\keybox{\textbf{TabDiff's idea:} one diffusion model that works \emph{directly} on mixed rows,
+with the right kind of noise for each column type, and learns how fast each column is noised.}
+\end{frame}
+
+\begin{frame}{TabDiff (2/3): two kinds of noise in one model}
+\begin{center}
+\begin{tikzpicture}[font=\small,
+  box/.style={draw=accent,rounded corners=3pt,fill=soft,minimum height=8mm,align=center}]
+  \node[box,minimum width=3.2cm] (x0) {clean row\\ \texttt{0.98 | 1 1 0}};
+  \node[box,minimum width=3.2cm,right=2.1cm of x0] (xt) {noisy row\\ \texttt{1.57 | ? 1 ?}};
+  \node[box,minimum width=3.2cm,right=2.1cm of xt] (x1) {pure noise\\ \texttt{z | ? ? ?}};
+  \draw[-{Stealth},thick] (x0) -- node[above]{forward} (xt);
+  \draw[-{Stealth},thick] (xt) -- (x1);
+  \draw[-{Stealth},thick,accent] (x1.south) to[bend left=20] node[below]{reverse: one transformer denoises both types} (x0.south);
+\end{tikzpicture}
+\end{center}
+\vspace{0.6em}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Numerical columns}: Gaussian noise\\
+{\small value $+\,\sigma(t)\,\epsilon$, blurred more as $t\to1$}
+\column{0.5\textwidth}
+\textbf{Categorical columns}: masking\\
+{\small a cell becomes \texttt{[MASK]} and stays masked (absorbing state)}
+\end{columns}
+\vspace{0.8em}
+\keybox{\textbf{Learnable schedules:} how fast each column is noised is learned during training, in continuous time $t\in[0,1]$.}
+\end{frame}
+
+\begin{frame}{TabDiff (3/3): training, sampling and results}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Training}
+\begin{itemize}
+  \item Noise a real row at a random $t$
+  \item Transformer predicts the clean row
+  \item Loss = MSE (numbers) + cross-entropy on masked cells
+\end{itemize}
+\textbf{Sampling}
+\begin{itemize}
+  \item Start fully masked + noise, denoise in 50 steps
+  \item \textbf{Stochastic sampler:} slightly re-noise before each step, so a wrong early choice can be re-masked and redone
+  \item Classifier-free guidance for imputation
+\end{itemize}
+\column{0.5\textwidth}
+\textbf{Results (7 UCI datasets, 8 baselines)}\\[0.4em]
+\begin{tabular}{@{}ll@{}}
+\toprule
+22.6\% & lower Trend error \\
+13.3\% & lower Shape error \\
+15\%   & smaller ML-efficiency gap \\
++5.6\% & imputation vs XGBoost \\
+\bottomrule
+\end{tabular}\\[0.6em]
+{\small Best on correlations on all 7 datasets.}
+\end{columns}
+\end{frame}
+
+% ================================================================== 5. problem statement
+\begin{frame}{Our problem statement}
+\keybox{\large Can TabDiff generate realistic \textbf{road-traversal transactions} (the set of roads one taxi trip used)?}
+\vspace{1em}
+\textbf{Realistic means:}
+\begin{enumerate}
+  \item \textbf{Drivable}: the roads join into one connected path
+  \item \textbf{Busy roads} stay busy
+  \item \textbf{Frequent patterns}: roads driven together stay together
+  \item \textbf{Popular paths} between two points stay the same
+\end{enumerate}
+\vspace{0.5em}
+\textbf{Use case:} share city traffic data without exposing any real driver's trips.
+\end{frame}
+
+% ================================================================== 6. the two papers
+\begin{frame}{The two papers we build on}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\keybox{\textbf{TabDiff}\\ Shi et al., ICLR 2025\\[0.4em]
+\small The generator: mixed-type tabular diffusion with masking for categories and learnable noise schedules.}
+\column{0.48\textwidth}
+\keybox{\textbf{Popular paths from road transactions}\\ Rathan, Reddy \& Mondal, DAPD 2022\\[0.4em]
+\small The data model: a trip is a \emph{transaction} of road segments (like a supermarket bill);
+frequent patterns and popular paths are mined from these transactions.}
+\end{columns}
+\vspace{1.2em}
+\begin{center}
+\begin{tikzpicture}[font=\small]
+  \node[draw=accent,rounded corners,fill=soft,inner sep=6pt] (r) {Reddy: trips $\to$ 0/1 transactions};
+  \node[draw=accent,rounded corners,fill=soft,inner sep=6pt,right=1.5cm of r] (t) {TabDiff: learn \& generate new rows};
+  \draw[-{Stealth},thick] (r) -- (t);
+\end{tikzpicture}
+\end{center}
+\end{frame}
+
+% ================================================================== 7. hypothesis
+\begin{frame}{Hypotheses}
+\begin{enumerate}
+  \item[\textbf{H1}] TabDiff, trained on road transactions, can generate trips that keep the
+        \textbf{busy roads, frequent patterns and popular paths} of real taxi data.
+  \item[\textbf{H2}] TabDiff does not know the road map, so some generated trips will be
+        \textbf{broken} (gaps, forks).
+  \item[\textbf{H3}] A \textbf{graph-aware sampler}, which uses the road map during generation,
+        produces \textbf{more drivable} trips than TabDiff's default sampler, \emph{without retraining}.
+  \item[\textbf{H4}] The gain comes from the map, not from re-masking itself: a \textbf{random}
+        re-masking control should not improve drivability.
+\end{enumerate}
+\end{frame}
+
+% ================================================================== 8. what we did
+\begin{frame}{What we did}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize,node distance=0.3cm,
+  st/.style={draw=accent,rounded corners=3pt,fill=soft,minimum height=1.1cm,text width=1.65cm,inner sep=3pt,align=center}]
+  \node[st] (a) {T-Drive\\GPS dots};
+  \node[st,right=of a] (b) {Map-match on OpenStreetMap};
+  \node[st,right=of b] (c) {Trips as road transactions};
+  \node[st,right=of c] (d) {Train TabDiff};
+  \node[st,right=of d,fill=accent!20] (e) {Sample: default / \textbf{graph-aware} / random};
+  \node[st,right=of e] (f) {Evaluate vs real trips};
+  \foreach \x/\y in {a/b,b/c,c/d,d/e,e/f} \draw[-{Stealth},thick] (\x) -- (\y);
+\end{tikzpicture}
+\end{center}
+\vspace{0.6em}
+\textbf{Graph-aware sampler (our extension)}
+\begin{itemize}
+  \item Builds on TabDiff's stochastic sampler, which re-masks cells \emph{blindly}
+  \item At every step we check the half-built trip against the road map
+  \item Roads causing a \textbf{fork} or a \textbf{gap} get a higher re-mask chance (set by a \emph{strength})
+  \item Same trained model; only generation changes
+\end{itemize}
+\end{frame}
+
+% ================================================================== 9. T-Drive
+\begin{frame}{Dataset: T-Drive (Microsoft Research)}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\begin{itemize}
+  \item GPS logs of \textbf{10,357 Beijing taxis}
+  \item 2--8 February 2008
+  \item \textbf{17.66 M} points, one every \textasciitilde3.5 min
+  \item One text file per taxi
+\end{itemize}
+\vspace{0.6em}
+\textbf{One record = one GPS dot}\\[0.3em]
+{\small\texttt{3, 2008-02-04 10:58:53, 116.54035, 39.92243}}\\
+{\scriptsize taxi id, time, longitude, latitude}
+\column{0.5\textwidth}
+\textbf{Cleaning}
+\begin{itemize}
+  \item Kept points inside the 5th Ring Road: 11.77 M points, 10,207 taxis
+  \item Split into trips at gaps $>$ 15 min
+  \item Dropped near-duplicate points ($<$ 30 m)
+\end{itemize}
+\vspace{0.4em}
+\keybox{\small No road names in the data: only dots. The roads come from map-matching.}
+\end{columns}
+\end{frame}
+
+% ================================================================== 10. OpenStreetMap
+\begin{frame}{OpenStreetMap: a free world map built by volunteers}
+\begin{columns}[T]
+\column{0.55\textwidth}
+\begin{itemize}
+  \item Started in 2004 (UK): ``Wikipedia for maps''
+  \item Volunteers trace roads from GPS tracks and satellite photos, and add names, one-way rules, road types
+  \item Every edit is versioned and checked by others
+  \item \textasciitilde10 M registered users; free under ODbL
+\end{itemize}
+\column{0.42\textwidth}
+\textbf{What we use}
+\begin{itemize}
+  \item Drivable roads inside Beijing's 5th Ring
+  \item \textbf{Nodes} = intersections: 34,135
+  \item \textbf{Edges} = road pieces: 76,592 (one per direction)
+\end{itemize}
+\end{columns}
+\vspace{0.8em}
+\begin{center}
+\begin{tikzpicture}[font=\small]
+  \foreach \i/\x in {1/0,2/2.5,3/5,4/7.5} \node[circle,fill=navy,inner sep=2pt,label=below:{N\i}] (n\i) at (\x,0) {};
+  \draw[-{Stealth},thick,accent] (n1) -- (n2); \draw[-{Stealth},thick,accent] (n2) -- (n3); \draw[-{Stealth},thick,accent] (n3) -- (n4);
+  \node[circle,fill=bad,inner sep=2pt,label=above:{\scriptsize GPS dot}] at (1.1,0.1) {};
+  \node[circle,fill=bad,inner sep=2pt,label=above:{\scriptsize GPS dot}] at (6.3,0.1) {};
+  \node[anchor=west,text width=5cm] at (8.2,0) {\scriptsize dots land on edges; the route is the chain of intersections joining them (HMM map-matching, 98.6\% of trips)};
+\end{tikzpicture}
+\end{center}
+\end{frame}
+
+% ================================================================== 11. anti-monotone
+\begin{frame}{Monotone and anti-monotone measures}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Anti-monotone} (order-reversing)\\
+{\small $X \subseteq Y \Rightarrow f(Y) \le f(X)$: a bigger set never scores higher}\\[0.3em]
+{\small e.g.\ \textbf{support} (how many trips contain a set of roads)}\\[0.6em]
+\textbf{Monotone} (order-preserving)\\
+{\small $X \subseteq Y \Rightarrow f(X) \le f(Y)$}\\[0.3em]
+{\small e.g.\ total length of a set of roads}
+\column{0.5\textwidth}
+\textbf{Toy example (5 trips)}\\[0.3em]
+\begin{tabular}{@{}lc@{}}
+\toprule
+set & support \\
+\midrule
+$\{e_2\}$ & 4 \\
+$\{e_2,e_3\}$ & 3 \\
+$\{e_1,e_2,e_3\}$ & 1 \\
+\bottomrule
+\end{tabular}\\[0.3em]
+{\small sets grow $\uparrow$, support falls $\downarrow$}
+\end{columns}
+\vspace{0.8em}
+\keybox{\textbf{Why it matters:} Apriori and FP-Growth prune with this rule: if a set is infrequent,
+every superset is too. So the pattern measure \emph{must} be anti-monotone; support counts on
+road transactions are, which is why this transaction model works.}
+\end{frame}
+
+% ================================================================== 12. dimensionality and the table
+\begin{frame}{From 76,592 roads to a 300-column table}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Very high dimensionality}
+\begin{itemize}
+  \item One column per road would mean \textbf{76,592 columns}, almost all 0
+  \item Not trainable on our compute (one 11 GB GPU, 6 h jobs)
+\end{itemize}
+\textbf{So we restricted it}
+\begin{itemize}
+  \item A \textbf{4 km $\times$ 4 km} window around the busiest area
+  \item The \textbf{300 most-used road segments} as columns
+  \item Trips cut at loops (Reddy's rule) and clipped to these roads; pieces $\ge$ 2 roads
+\end{itemize}
+\column{0.5\textwidth}
+\textbf{The table}\\[0.3em]
+\begin{tabular}{@{}ll@{}}
+\toprule
+rows & 42,705 trip pieces \\
+categorical & \textbf{300} (road used: 0/1) \\
+numerical & \textbf{1} (length in km) \\
+roads per row & median 3, mean 4.3 \\
+split (by taxi) & 70 / 10 / 20 \\
+ & 29,378 / 4,566 / 8,761 \\
+\bottomrule
+\end{tabular}\\[0.5em]
+{\small Taxi id, time and coordinates are \emph{not} given to the model.}
+\end{columns}
+\end{frame}
+
+% ================================================================== 13. training setup
+\begin{frame}{Training setup}
+\small
+\begin{columns}[T]
+\column{0.5\textwidth}
+\begin{tabular}{@{}ll@{}}
+\toprule
+GPU & RTX 2080 Ti (11 GB), Ada \\
+batch size & 1,024 (4,096: out of memory) \\
+optimiser & Adam, lr $10^{-3}$ \\
+lr schedule & reduce on plateau ($\times0.9$) \\
+EMA & 0.997 \\
+model & 2 transformer layers, 1 head \\
+noise steps & 50 (sampling) \\
+\bottomrule
+\end{tabular}
+\column{0.5\textwidth}
+\begin{tabular}{@{}ll@{}}
+\toprule
+epochs & 2,000 (default 8,000 $\approx$ 55 h) \\
+speed & \textasciitilde28 s / epoch \\
+GPU time & 17.85 h over 3 jobs \\
+checkpoints & every 250 epochs \\
+chosen & \textbf{epoch 750} (validation) \\
+\bottomrule
+\end{tabular}\\[0.8em]
+{\small Jobs stop at 6 h, so each job resumed from the last checkpoint.}
+\end{columns}
+\end{frame}
+
+\end{document}
