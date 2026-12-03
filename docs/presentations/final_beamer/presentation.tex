@@ -148,10 +148,10 @@ with the right kind of noise for each column type, and learns how fast each colu
 \vspace{0.3em}
 \begin{tikzpicture}
 \node[fill=soft,rounded corners=4pt,inner sep=8pt,anchor=north west] at (0,0) {%
-\begin{minipage}[t][5.3cm][t]{0.43\textwidth}
-\textbf{Popular paths from road transactions}\\
+\begin{minipage}[t][5.6cm][t]{0.43\textwidth}
+\raggedright\small
+{\normalsize\textbf{Popular paths from road transactions}}\\[0.2em]
 Rathan, Reddy \& Mondal, DAPD 2022\\[0.6em]
-\small
 \textbf{Role: the data model}
 \begin{itemize}
   \item A trip = a \emph{transaction} of road segments (like a supermarket bill)
@@ -160,10 +160,10 @@ Rathan, Reddy \& Mondal, DAPD 2022\\[0.6em]
 \end{itemize}
 \end{minipage}};
 \node[fill=soft,rounded corners=4pt,inner sep=8pt,anchor=north west] at (0.5\textwidth,0) {%
-\begin{minipage}[t][5.3cm][t]{0.43\textwidth}
-\textbf{DiffTraj}\\
+\begin{minipage}[t][5.6cm][t]{0.43\textwidth}
+\raggedright\small
+{\normalsize\textbf{DiffTraj}}\\[0.2em]
 Zhu et al., NeurIPS 2023\\[0.6em]
-\small
 \textbf{Role: the comparison model}
 \begin{itemize}
   \item Diffusion model that generates GPS trajectories (sequences of points)
@@ -176,10 +176,9 @@ Zhu et al., NeurIPS 2023\\[0.6em]
 
 % ================================================================== 7. FP-tree toy example
 \begin{frame}{Frequent patterns with FP-Growth: a toy example}
-\small
 \begin{columns}[T]
 \column{0.3\textwidth}
-\textbf{5 trips, 4 roads}\\[0.3em]
+\textbf{Toy dataset}\\[0.3em]
 \begin{tabular}{@{}lcccc@{}}
 \toprule
 trip & $e_1$ & $e_2$ & $e_3$ & $e_4$\\
@@ -190,32 +189,33 @@ C & 1 & 1 & 0 & 0\\
 D & 0 & 1 & 1 & 0\\
 E & 1 & 0 & 0 & 1\\
 \bottomrule
-\end{tabular}\\[0.6em]
-\textbf{Min support = 3}\\
-counts: $e_2{=}4$, $e_1{=}3$, $e_3{=}3$, \textcolor{bad}{$e_4{=}2$}\\[0.3em]
-\textcolor{bad}{\textbf{Prune 1:}} drop $e_4$ everywhere\\[0.3em]
-sorted trips: A: $e_2e_1e_3$, B: $e_2e_3$, C: $e_2e_1$, D: $e_2e_3$, E: $e_1$
-\column{0.32\textwidth}
+\end{tabular}
+\column{0.28\textwidth}
+\textbf{Support of each road}\\[0.3em]
+\begin{tabular}{@{}lcc@{}}
+\toprule
+road & support & order\\
+\midrule
+$e_2$ & 4 & 1st\\
+$e_1$ & 3 & 2nd\\
+$e_3$ & 3 & 3rd\\
+\textcolor{bad}{$e_4$} & \textcolor{bad}{2} & \textcolor{bad}{pruned}\\
+\bottomrule
+\end{tabular}\\[0.8em]
+\tikz\node[fill=soft,rounded corners=3pt,inner sep=6pt,text width=0.8\linewidth]{\textbf{Min support = 3}};
+\column{0.38\textwidth}
 \textbf{FP-tree}\\[0.2em]
-\begin{tikzpicture}[font=\small,level distance=1.05cm,
+\begin{center}
+\begin{tikzpicture}[font=\small,level distance=1.1cm,
   every node/.style={draw=accent,rounded corners=2pt,fill=soft,inner sep=3pt},
-  level 1/.style={sibling distance=2.2cm},level 2/.style={sibling distance=1.4cm}]
+  level 1/.style={sibling distance=2.4cm},level 2/.style={sibling distance=1.5cm}]
   \node[fill=white] {root}
     child {node {$e_2{:}4$}
       child {node {$e_1{:}2$} child {node {$e_3{:}1$}}}
       child {node {$e_3{:}2$}}}
     child {node {$e_1{:}1$}};
 \end{tikzpicture}
-\column{0.38\textwidth}
-\textbf{Mine from the bottom}\\[0.3em]
-\textbf{$e_3$:} paths $e_2e_1e_3$ (1), $e_2e_3$ (2)\\
-prefixes: $e_2{=}3$, \textcolor{bad}{$e_1{=}1$}\\
-\textcolor{bad}{\textbf{Prune 2:}} drop $e_1$, so $\{e_1,e_3\}$, $\{e_1,e_2,e_3\}$ never built\\
-$\Rightarrow$ \textcolor{good}{$\{e_2,e_3\}$: 3 \checkmark}\\[0.5em]
-\textbf{$e_1$:} prefix $e_2{=}2$\\
-\textcolor{bad}{\textbf{Prune 3:}} no frequent pair with $e_1$\\[0.5em]
-\textbf{Result:} $\{e_2\}$ 4, $\{e_1\}$ 3, $\{e_3\}$ 3, $\{e_2,e_3\}$ 3\\[0.3em]
-{\footnotesize 16 possible sets; only a few were ever examined}
+\end{center}
 \end{columns}
 \end{frame}
 
