@@ -6,6 +6,9 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 \usepackage{booktabs}
+\usepackage{colortbl}
+\usepackage{array}
+\newcolumntype{R}[1]{>{\raggedright\arraybackslash}p{#1}}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,shapes.geometric,fadings,calc}
 
@@ -173,51 +176,6 @@ Zhu et al., NeurIPS 2023\\[0.6em]
 \end{tikzpicture}
 \end{frame}
 
-% ================================================================== 7. FP-tree toy example
-\begin{frame}{Frequent patterns with FP-Growth: a toy example}
-\begin{columns}[T]
-\column{0.3\textwidth}
-\textbf{Toy dataset}\\[0.3em]
-\begin{tabular}{@{}lcccc@{}}
-\toprule
-trip & $e_1$ & $e_2$ & $e_3$ & $e_4$\\
-\midrule
-A & 1 & 1 & 1 & 0\\
-B & 0 & 1 & 1 & 1\\
-C & 1 & 1 & 0 & 0\\
-D & 0 & 1 & 1 & 0\\
-E & 1 & 0 & 0 & 1\\
-\bottomrule
-\end{tabular}
-\column{0.28\textwidth}
-\textbf{Support of each road}\\[0.3em]
-\begin{tabular}{@{}lcc@{}}
-\toprule
-road & support & order\\
-\midrule
-$e_2$ & 4 & 1st\\
-$e_1$ & 3 & 2nd\\
-$e_3$ & 3 & 3rd\\
-\textcolor{bad}{$e_4$} & \textcolor{bad}{2} & \textcolor{bad}{pruned}\\
-\bottomrule
-\end{tabular}\\[0.8em]
-\tikz\node[fill=soft,rounded corners=3pt,inner sep=6pt,text width=0.8\linewidth]{\textbf{Min support = 3}};
-\column{0.38\textwidth}
-\textbf{FP-tree}\\[0.2em]
-\begin{center}
-\begin{tikzpicture}[font=\small,level distance=1.1cm,
-  every node/.style={draw=accent,rounded corners=2pt,fill=soft,inner sep=3pt},
-  level 1/.style={sibling distance=2.4cm},level 2/.style={sibling distance=1.5cm}]
-  \node[fill=white] {root}
-    child {node {$e_2{:}4$}
-      child {node {$e_1{:}2$} child {node {$e_3{:}1$}}}
-      child {node {$e_3{:}2$}}}
-    child {node {$e_1{:}1$}};
-\end{tikzpicture}
-\end{center}
-\end{columns}
-\end{frame}
-
 % ================================================================== 8. anti-monotone
 \begin{frame}{Monotone and anti-monotone measures}
 \begin{columns}[T]
@@ -236,7 +194,7 @@ set & support \\
 \midrule
 $\{e_2\}$ & 4 \\
 $\{e_2,e_3\}$ & 3 \\
-$\{e_1,e_2,e_3\}$ & 1 \\
+$\{e_1,e_2,e_3\}$ & 2 \\
 \bottomrule
 \end{tabular}\\[0.3em]
 {\small sets grow $\uparrow$, support falls $\downarrow$}
@@ -245,6 +203,51 @@ $\{e_1,e_2,e_3\}$ & 1 \\
 \keybox{\textbf{Why it matters:} Apriori and FP-Growth prune with this rule: if a set is infrequent,
 every superset is too. So the pattern measure \emph{must} be anti-monotone; support counts on
 road transactions are, which is why this transaction model works.}
+\end{frame}
+
+% ================================================================== 7. FP-tree toy example
+\begin{frame}{Frequent patterns with FP-Growth: a toy example}
+\begin{columns}[T]
+\column{0.3\textwidth}
+\textbf{Toy dataset}\\[0.3em]
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+trip & $e_1$ & $e_2$ & $e_3$ & $e_4$\\
+\midrule
+A & 1 & 1 & 1 & 0\\
+B & 1 & 1 & 1 & 0\\
+C & 1 & 1 & 0 & 1\\
+D & 0 & 1 & 1 & 0\\
+E & 0 & 0 & 1 & 1\\
+\bottomrule
+\end{tabular}
+\column{0.28\textwidth}
+\textbf{Support of each road}\\[0.3em]
+\begin{tabular}{@{}lcc@{}}
+\toprule
+road & support & order\\
+\midrule
+$e_2$ & 4 & 1st\\
+$e_3$ & 4 & 2nd\\
+$e_1$ & 3 & 3rd\\
+\textcolor{bad}{$e_4$} & \textcolor{bad}{2} & \textcolor{bad}{pruned}\\
+\bottomrule
+\end{tabular}\\[0.8em]
+\tikz\node[fill=soft,rounded corners=3pt,inner sep=6pt,text width=0.8\linewidth]{\textbf{Min support = 3}};
+\column{0.38\textwidth}
+\textbf{FP-tree}\\[0.2em]
+\begin{center}
+\begin{tikzpicture}[font=\small,level distance=1.1cm,
+  every node/.style={draw=accent,rounded corners=2pt,fill=soft,inner sep=3pt},
+  level 1/.style={sibling distance=2.4cm},level 2/.style={sibling distance=1.5cm}]
+  \node[fill=white] {root}
+    child {node {$e_2{:}4$}
+      child {node {$e_3{:}3$} child {node {$e_1{:}2$}}}
+      child {node {$e_1{:}1$}}}
+    child {node {$e_3{:}1$}};
+\end{tikzpicture}
+\end{center}
+\end{columns}
 \end{frame}
 
 % ================================================================== 7. hypothesis
@@ -374,34 +377,23 @@ road transactions are, which is why this transaction model works.}
 \begin{frame}{Stochastic sampling: churn and reveal}
 \begin{columns}[T]
 \column{0.47\textwidth}
-\textbf{Every one of the 50 steps does two things}\\[0.6em]
+\textbf{Each of the 50 steps does two things}\\[0.8em]
 \begin{center}
 \begin{tikzpicture}[font=\small,
-  st/.style={draw=accent,rounded corners=3pt,fill=soft,minimum height=1.0cm,text width=3.6cm,align=center}]
-  \node[st] (c) {\textbf{1. Churn}\\ filled cells may go back to \texttt{[MASK]}};
-  \node[st,below=0.7cm of c] (r) {\textbf{2. Reveal}\\ model predicts the masked cells, some get filled};
+  st/.style={draw=accent,rounded corners=3pt,fill=soft,minimum height=1.2cm,text width=3.8cm,align=center}]
+  \node[st] (c) {\textbf{1. Churn}\ filled cells may go back to \texttt{[MASK]}};
+  \node[st,below=0.9cm of c] (r) {\textbf{2. Reveal}\ model predicts the masked cells, some get filled};
   \draw[-{Stealth},thick] (c) -- (r);
   \draw[-{Stealth},thick,accent] (r.east) -- ++(0.5,0) |- node[pos=0.25,right,font=\scriptsize]{next step} (c.east);
 \end{tikzpicture}
 \end{center}
-\vspace{0.4em}
+\vspace{0.8em}
 {\small In TabDiff, churn gives \emph{every} filled cell the same small chance $p$ of being re-masked, at random.}
 \column{0.51\textwidth}
-\textbf{Our change: graph-aware churn}\\[0.4em]
-\keybox{\centering $p' \;=\; p \;+\; (1-p)\cdot s\cdot \mathbf{1}_{\text{flagged}}$}\\[0.3em]
-{\small
-\textbf{flagged} = the road map says this cell breaks the trip (fork, loose end of a broken trip, missing bridge). Unflagged cells keep $p$.}\\[0.7em]
-\textbf{Strength $s$} sets how hard a flagged cell is pushed back to \texttt{[MASK]}:\\[0.3em]
-\begin{tabular}{@{}cl@{}}
-\toprule
-$s$ & chance $p'$ of a flagged cell (if $p=0$) \\
-\midrule
-0 & 0, the default sampler \\
-0.1 & 10\% per step \\
-0.5 & 50\% per step \\
-1 & always re-masked \\
-\bottomrule
-\end{tabular}
+\textbf{Our change: graph-aware churn}\\[0.8em]
+\tikz\node[fill=soft,rounded corners=4pt,inner sep=10pt,text width=0.88\linewidth,align=center]{\Large $p' \;=\; p \;+\; (1-p)\cdot s\cdot \mathbf{1}_{\text{flagged}}$};\\[1.2em]
+\textbf{flagged} = the road map says this cell breaks the trip (fork, loose end of a broken trip, missing bridge). Unflagged cells keep $p$.\\[1.1em]
+\textbf{Strength $s$} (between 0 and 1) sets how hard a flagged cell is pushed back to \texttt{[MASK]}.
 \end{columns}
 \end{frame}
 
@@ -447,6 +439,236 @@ $s$ & chance $p'$ of a flagged cell (if $p=0$) \\
 \end{columns}
 \vspace{0.3em}
 \tikz\node[fill=soft,rounded corners=3pt,inner sep=6pt,text width=0.96\textwidth]{\small Flagged cells are re-masked with the higher chance, then the \emph{model} decides again whether the road is 0 or 1. We never write a value ourselves. Same trained model, no retraining.};
+\end{frame}
+
+
+% ================================================================== 16. metrics
+\begin{frame}{How we evaluate: what we measure and why}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}R{0.19\textwidth}R{0.35\textwidth}R{0.37\textwidth}@{}}
+\toprule
+\textbf{Question} & \textbf{Metric} & \textbf{Why this metric} \\
+\midrule
+Is the trip drivable? & \textbf{Valid share}: roads form one connected path (no gap, fork or loop); roads per trip & The use case needs trips a car can drive; length catches trips that are valid only because they are tiny \\
+Same busy roads? & \textbf{Spearman} correlation of road counts; overlap of the 25 busiest roads & Busiest roads are the first thing a planner looks at \\
+Same roads driven together? & \textbf{Jaccard} overlap of frequent road sets (FP-Growth, same minimum support for real and fake) & Patterns need roads to be connected, which independent counts cannot give \\
+Same popular routes? & Reddy's popularity score, \textbf{Kendall $\tau$} between route rankings & The question the source paper asks \\
+Copies of training? & \textbf{Exact-copy share} of fake trips found in training & Sanity check for memorisation \\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+% ================================================================== 17. what we compare
+\begin{frame}{What we compare}
+\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}R{0.24\textwidth}R{0.42\textwidth}R{0.24\textwidth}@{}}
+\toprule
+\textbf{System} & \textbf{What it is} & \textbf{Why it is there} \\
+\midrule
+Real test trips & Real held-out trips scored against real training trips & Ceiling: best possible score \\
+Independent & Each road switched on alone with its real frequency & Counts alone prove nothing \\
+\rowcolor{soft}\textbf{TabDiff default} & Our trained model with TabDiff's own sampler & Baseline sampler \\
+\rowcolor{soft}\textbf{TabDiff + graph-aware} & Same model, map-guided re-masking ($s=0.1$) & Our extension \\
+\rowcolor{soft}\textbf{TabDiff + random} & Same model, same number of cells re-masked at random places ($s=0.1$) & Control: is it the map? \\
+DiffTraj (fine-tuned, scratch) & GPS-trajectory diffusion without a map; we map-match its output into the same rows & Other generative model \\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+% ================================================================== 18. setup
+\begin{frame}{Experiment setup}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\textbf{Data and runs}
+\begin{itemize}\setlength{\itemsep}{0.4em}
+  \item Real trips from taxis the model never saw: \textbf{8,761 test rows}
+  \item Every run generates \textbf{8,761 fake rows}, so counts are comparable
+  \item \textbf{3 random seeds} (10, 11, 12); we report mean $\pm$ 95\% interval
+\end{itemize}
+\column{0.52\textwidth}
+\textbf{Choices made on validation, not test}
+\begin{itemize}\setlength{\itemsep}{0.4em}
+  \item Checkpoint: \textbf{epoch 750} (best of epochs 500--2000 on 4,566 validation rows)
+  \item Re-mask strength: \textbf{$s = 0.1$}
+  \item Minimum support for patterns: median road count in training (423), rescaled to the table size (126)
+\end{itemize}
+\end{columns}
+\vspace{1.2em}
+\tikz\node[fill=soft,rounded corners=3pt,inner sep=7pt,text width=0.96\textwidth]{\small All three TabDiff variants use \textbf{one trained model}; only the sampling step differs.};
+\end{frame}
+
+% ================================================================== 19. main table
+\begin{frame}{Results: all systems on the test set}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{center}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \textbf{Drivable} & \textbf{Roads / trip} & \textbf{Spearman} & \textbf{Pattern Jaccard} \\
+\midrule
+\textcolor{gray}{Real test trips (ceiling)} & \textcolor{gray}{100\%} & \textcolor{gray}{4.26} & \textcolor{gray}{0.87} & \textcolor{gray}{0.60} \\
+Independent & 6\% & 4.28 & 0.91 & 0.00 \\
+\midrule
+TabDiff default & 61\% & 3.86 & 0.81 & 0.10 \\
+\rowcolor{soft}\textbf{TabDiff + graph-aware} & \textbf{87\%} & 2.57 & 0.52 & 0.03 \\
+TabDiff + random control & 63\% & 3.85 & 0.81 & 0.11 \\
+\midrule
+DiffTraj, fine-tuned & 84\% & 3.86 & 0.62 & 0.34 \\
+DiffTraj, from scratch & 71\% & 3.70 & 0.58 & 0.02 \\
+\bottomrule
+\end{tabular}
+\end{center}
+{\footnotesize Mean of 3 seeds. Real roads per trip: 4.26. Drivable share intervals are at most $\pm$0.02.}
+\end{frame}
+
+% ================================================================== 20. bar chart
+\begin{frame}{Drivable trips: the graph-aware sampler closes most of the gap}
+\begin{center}
+\begin{tikzpicture}[lab/.style={anchor=east,font=\small},val/.style={anchor=west,font=\small},
+  bar/.style={fill=gray!35,minimum height=0.42cm,anchor=west,inner sep=0}]
+  \node[lab] at (3.9,0) {Independent}; \node[bar,minimum width=0.35cm] at (4.0,0) {}; \node[val] at (4.45,0) {6\%};
+  \node[lab] at (3.9,-0.6) {TabDiff default}; \node[bar,minimum width=3.66cm] at (4.0,-0.6) {}; \node[val] at (7.75,-0.6) {61\%};
+  \node[lab] at (3.9,-1.2) {TabDiff + random}; \node[bar,minimum width=3.76cm] at (4.0,-1.2) {}; \node[val] at (7.85,-1.2) {63\%};
+  \node[lab] at (3.9,-1.8) {DiffTraj, scratch}; \node[bar,minimum width=4.25cm] at (4.0,-1.8) {}; \node[val] at (8.35,-1.8) {71\%};
+  \node[lab] at (3.9,-2.4) {DiffTraj, fine-tuned}; \node[bar,minimum width=5.03cm] at (4.0,-2.4) {}; \node[val] at (9.1,-2.4) {84\%};
+  \node[lab,font=\small\bfseries] at (3.9,-3.0) {TabDiff + graph-aware}; \node[bar,fill=accent,minimum width=5.22cm] at (4.0,-3.0) {}; \node[val,font=\small\bfseries] at (9.3,-3.0) {87\%};
+  \node[lab] at (3.9,-3.6) {\textcolor{gray}{Real test trips}}; \node[bar,minimum width=6.0cm] at (4.0,-3.6) {}; \node[val] at (10.05,-3.6) {100\%};
+\end{tikzpicture}
+\end{center}
+\vspace{0.3em}
+{\small Re-masking at random does nothing (61\% $\to$ 63\%); re-masking the cells the map flags gives 87\%.}
+\end{frame}
+
+% ================================================================== 21. graph vs default vs random
+\begin{frame}{Graph-aware vs default vs random: a clear trade-off}
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{center}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \textbf{Default} & \textbf{Random ($s{=}0.1$)} & \textbf{Graph-aware ($s{=}0.1$)} & \textbf{Real} \\
+\midrule
+Drivable trips & 61\% & 63\% & \textcolor{good}{\textbf{87\%}} & 100\% \\
+Roads per trip & 3.86 & 3.85 & \textcolor{bad}{2.57} & 4.26 \\
+Busy-road Spearman & 0.81 & 0.81 & \textcolor{bad}{0.52} & 0.87 \\
+Pattern Jaccard & 0.10 & 0.11 & \textcolor{bad}{0.03} & 0.60 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.4em}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{What it shows}
+\begin{itemize}\setlength{\itemsep}{0.3em}
+  \item Random $\approx$ default: re-masking alone does not help
+  \item The gain is \textbf{specific to the map}
+\end{itemize}
+\column{0.5\textwidth}
+\textbf{What it costs}
+\begin{itemize}\setlength{\itemsep}{0.3em}
+  \item Fixing a trip often removes roads, so trips get shorter
+  \item Busy roads and patterns match worse
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ================================================================== 22. vs DiffTraj and baselines
+\begin{frame}{Against DiffTraj and the baselines}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{DiffTraj}
+\begin{itemize}\setlength{\itemsep}{0.35em}
+  \item Fine-tuned: 84\% drivable, 3.86 roads per trip, \textbf{pattern Jaccard 0.34}, the best of any generative model
+  \item From scratch on our data: 71\% drivable, patterns 0.02, weaker than every TabDiff variant
+  \item Busy roads: default TabDiff (0.81) beats DiffTraj (0.62)
+\end{itemize}
+\column{0.5\textwidth}
+\textbf{Independent baseline}
+\begin{itemize}\setlength{\itemsep}{0.35em}
+  \item \textbf{Independent}: busy roads 0.91 but only 6\% drivable and no patterns, so counts alone prove nothing
+  \item Matching the busy roads is easy; connected trips and frequent patterns are what separate the models
+\end{itemize}
+\end{columns}
+\vspace{0.8em}
+\tikz\node[fill=soft,rounded corners=3pt,inner sep=7pt,text width=0.96\textwidth]{\small \textbf{Popular paths:} top-3 agreement is 1.0 for every system, so it does not separate them, and $\tau$ is noisy with 26 queries. The comparison rests on the other metrics.};
+\end{frame}
+
+% ================================================================== 23. privacy
+\begin{frame}{Copies of training trips}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}lc@{}}
+\toprule
+\textbf{System} & \textbf{Exact copies} \\
+\midrule
+Independent & 0.1\% \\
+TabDiff default & 47\% \\
+TabDiff + random & 49\% \\
+DiffTraj, scratch & 49\% \\
+TabDiff + graph-aware & 62\% \\
+DiffTraj, fine-tuned & 63\% \\
+\textcolor{gray}{Real test trips} & \textcolor{gray}{99\%} \\
+\bottomrule
+\end{tabular}
+\column{0.5\textwidth}
+\textbf{How to read it}
+\begin{itemize}\setlength{\itemsep}{0.4em}
+  \item Trips are short (median 3 roads), and many taxis drive the same stretch
+  \item So even \emph{unseen real} trips are exact copies of training trips 99\% of the time
+  \item Copies are therefore not proof of memorisation; the diffusion models sit \textbf{below} real data
+  \item The graph sampler produces shorter trips, so more of them happen to match
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ================================================================== 24. takeaways
+\begin{frame}{Takeaways}
+\begin{enumerate}\setlength{\itemsep}{0.7em}
+  \item TabDiff trained on road transactions learns \textbf{busy roads} well (Spearman 0.81), but only \textbf{61\%} of its trips are drivable.
+  \item The \textbf{graph-aware sampler} lifts drivable trips to \textbf{87\%} with no retraining, and the random control shows the gain comes from the map.
+  \item The price is \textbf{shorter trips} and weaker busy-road and pattern agreement.
+  \item \textbf{DiffTraj} (fine-tuned) matches patterns best among the generative models, but is weaker on busy roads.
+\end{enumerate}
+\end{frame}
+
+
+% ================================================================== 25. the reveal
+\begin{frame}{Not as perfect as it looks: a simple Markov chain}
+\footnotesize
+\renewcommand{\arraystretch}{1.25}
+\begin{center}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & \textbf{Drivable} & \textbf{Roads/trip} & \textbf{Spearman} & \textbf{Pattern J.} & \textbf{Copies} \\
+\midrule
+\rowcolor{soft}\textbf{Markov chain} & \textbf{100\%} & 4.31 & \textbf{0.93} & \textbf{0.51} & 93\% \\
+TabDiff default & 61\% & 3.86 & 0.81 & 0.10 & 47\% \\
+TabDiff + graph-aware & 87\% & 2.57 & 0.52 & 0.03 & 62\% \\
+DiffTraj, fine-tuned & 84\% & 3.86 & 0.62 & 0.34 & 63\% \\
+\textcolor{gray}{Real test trips} & \textcolor{gray}{100\%} & \textcolor{gray}{4.26} & \textcolor{gray}{0.87} & \textcolor{gray}{0.60} & \textcolor{gray}{99\%} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.2em}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Why it wins}
+\begin{itemize}\setlength{\itemsep}{0.25em}
+  \item It builds a trip road by road along connected roads: drivable by design
+  \item Trips are short (median 3 roads), so ``next road given this road'' captures most of the structure
+\end{itemize}
+\column{0.5\textwidth}
+\textbf{Fair caveats}
+\begin{itemize}\setlength{\itemsep}{0.25em}
+  \item It is fitted on the \emph{ordered} trips; TabDiff only sees the set of roads
+  \item It copies training trips 93\% of the time
+  \item Its pattern score varies across seeds ($0.51 \pm 0.29$)
+\end{itemize}
+\end{columns}
 \end{frame}
 
 \end{document}
