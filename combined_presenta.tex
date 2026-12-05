@@ -1,0 +1,913 @@
+% Combined TabDiff slides. Content from abhay_presentation.tex and final.tex.
+
+\documentclass[aspectratio=169,11pt]{beamer}
+
+% ------------------------------------------------------------------ look
+\usetheme{default}
+\usefonttheme{professionalfonts}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{colortbl}
+\usepackage{array}
+\newcolumntype{R}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fadings,calc}
+
+\definecolor{navy}{HTML}{1B2430}
+\definecolor{accent}{HTML}{1F6FB2}
+\definecolor{soft}{HTML}{EAF2FA}
+\definecolor{good}{HTML}{2E8B57}
+\definecolor{bad}{HTML}{C0392B}
+
+\setbeamercolor{frametitle}{fg=navy}
+\setbeamercolor{normal text}{fg=navy}
+\setbeamercolor{structure}{fg=accent}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{paper}{bg=soft,fg=navy}
+\setbeamertemplate{itemize items}{\color{accent}$\bullet$}
+\setbeamertemplate{footline}{%
+  \hfill\color{gray}\scriptsize\insertframenumber\hspace{1.2em}\vspace{0.8em}}
+
+\newcommand{\keybox}[1]{%
+  \begin{tikzpicture}\node[fill=soft,rounded corners=3pt,inner sep=6pt,text width=0.92\textwidth]{#1};\end{tikzpicture}}
+
+\hypersetup{pdftitle={TabDiff: T-Drive and Adult Extensions},pdfauthor={Abhay Sharma and Naveen Kumar}}
+
+\begin{document}
+
+% Shared TabDiff introduction
+
+\section{TabDiff Introduction}
+
+% ================================================================== 1. title (from Initial_Presentation)
+{\setbeamertemplate{footline}{}
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north,inner sep=0] at ($(current page.north)+(0,-0.1)$)
+    {\includegraphics[width=0.80\paperwidth]{tabdiff_overview.png}};
+  % white fade over the lower part of the figure, as in the initial deck
+  \fill[white,path fading=north] ($(current page.south west)+(0,4.6)$) rectangle ($(current page.east)+(0,0.9)$);
+  \fill[white] (current page.south west) rectangle ($(current page.south east)+(0,4.6)$);
+  \node[anchor=west,text=navy,font=\fontsize{54}{58}\selectfont\bfseries\rmfamily]
+    at ($(current page.south west)+(0.9,3.7)$) {TabDiff};
+  \node[anchor=west,text=navy,font=\Large]
+    at ($(current page.south west)+(0.9,2.45)$) {A mixed-type diffusion model for tabular data generation};
+  \node[anchor=west,text=gray,font=\normalsize]
+    at ($(current page.south west)+(0.95,1.8)$) {Shi, Xu, Hua, Zhang, Ermon, Leskovec \textperiodcentered{} ICLR 2025};
+  \node[anchor=west,text=navy,font=\normalsize]
+    at ($(current page.south west)+(0.9,0.7)$) {Gradient Gladiators: Abhay Sharma and Naveen Kumar};
+\end{tikzpicture}
+\end{frame}
+}
+
+% ================================================================== 2-4. TabDiff in three slides
+\begin{frame}{TabDiff: the problem it solves}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Why synthetic tables?}
+\begin{itemize}
+  \item More training data for small or imbalanced sets
+  \item Privacy: share data that keeps the statistics, not the people
+  \item Fill in missing values
+\end{itemize}
+\column{0.5\textwidth}
+\textbf{Why tables are hard}
+\begin{itemize}
+  \item Numbers and categories mixed in one row
+  \item Every column has its own distribution
+  \item Columns depend on each other
+\end{itemize}
+\end{columns}
+\vspace{1.2em}
+\keybox{\textbf{TabDiff's idea:} one diffusion model that works \emph{directly} on mixed rows,
+with the right kind of noise for each column type, and learns how fast each column is noised.}
+\end{frame}
+
+\begin{frame}{TabDiff: two kinds of noise in one model}
+\begin{center}
+\begin{tikzpicture}[font=\small,
+  box/.style={draw=accent,rounded corners=3pt,fill=soft,minimum height=8mm,align=center}]
+  \node[box,minimum width=3.2cm] (x0) {clean row\\ \texttt{0.98 | 1 1 0}};
+  \node[box,minimum width=3.2cm,right=2.1cm of x0] (xt) {noisy row\\ \texttt{1.57 | ? 1 ?}};
+  \node[box,minimum width=3.2cm,right=2.1cm of xt] (x1) {pure noise\\ \texttt{z | ? ? ?}};
+  \draw[-{Stealth},thick] (x0) -- node[above]{forward} (xt);
+  \draw[-{Stealth},thick] (xt) -- (x1);
+  \draw[-{Stealth},thick,accent] (x1.south) to[bend left=20] node[below]{reverse: one transformer denoises both types} (x0.south);
+\end{tikzpicture}
+\end{center}
+\vspace{0.6em}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Numerical columns}: Gaussian noise\\
+{\small value $+\,\sigma(t)\,\epsilon$, blurred more as $t\to1$}
+\column{0.5\textwidth}
+\textbf{Categorical columns}: masking\\
+{\small a cell becomes \texttt{[MASK]} and stays masked (absorbing state)}
+\end{columns}
+\vspace{0.8em}
+\keybox{\textbf{Learnable schedules:} how fast each column is noised is learned during training, in continuous time $t\in[0,1]$.}
+\end{frame}
+
+\begin{frame}{TabDiff: training, sampling and results}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\textbf{Training}
+\begin{itemize}\setlength{\itemsep}{0.4em}
+  \item Noise a real row at a random $t$
+  \item Transformer predicts the clean row
+  \item Loss = MSE (numbers) + cross-entropy on masked cells
+\end{itemize}
+\column{0.52\textwidth}
+\textbf{Sampling}
+\begin{itemize}\setlength{\itemsep}{0.4em}
+  \item Start fully masked + noise, denoise in 50 steps
+  \item \textbf{Stochastic sampler:} slightly re-noise before each step, so a wrong early choice can be re-masked and redone
+  \item Classifier-free guidance for imputation
+\end{itemize}
+\end{columns}
+\vspace{0.9em}
+\textbf{Results} \hfill {\small 7 UCI datasets, 8 baselines}\\[0.3em]
+\begin{tikzpicture}[stat/.style={fill=soft,rounded corners=4pt,minimum width=0.225\textwidth,minimum height=2.2cm,text width=0.2\textwidth,align=center,anchor=north west}]
+  \node[stat] at (0.0\textwidth,0) {{\LARGE\bfseries\color{accent}22.6\%}\\[0.3em]{\small lower Trend error}};
+  \node[stat] at (0.25\textwidth,0) {{\LARGE\bfseries\color{accent}13.3\%}\\[0.3em]{\small lower Shape error}};
+  \node[stat] at (0.5\textwidth,0) {{\LARGE\bfseries\color{accent}15\%}\\[0.3em]{\small smaller ML-efficiency gap}};
+  \node[stat] at (0.75\textwidth,0) {{\LARGE\bfseries\color{accent}+5.6\%}\\[0.3em]{\small imputation vs XGBoost}};
+\end{tikzpicture}\\[0.5em]
+{\small Best on correlations on all 7 datasets.}
+\end{frame}
+
+% Naveen Kumar slides
+
+\section{Adult Selective Heun Correction}
+
+\begin{frame}{Selective Heun Correction on Adult}
+  \begin{itemize}
+    \item Full Heun 50 runs a joint denoiser at every step and makes a second call for numerical correction at each of the 49 nonterminal steps.
+    \item We added a gate in \texttt{UnifiedCtimeDiffusion.sample} and a ranking policy in \texttt{extensions/fast\_sampler.py}. The gate enables Heun on 25 intervals and keeps the Euler prediction elsewhere.
+    \item Each step still runs the categorical transition. The sampler reuses the learned schedules and the epoch-8000 checkpoint. Changes to the numerical state can change later categorical draws.
+  \end{itemize}
+  \medskip
+  \keybox{\textbf{Denoiser calls per batch}\\[0.3em]
+    Full Heun uses $50+49=99$ calls. Selective Heun uses $50+25=75$, a reduction of $24.24\%$.}
+\end{frame}
+
+\begin{frame}{Ranking Intervals by Signal--Noise Change}
+  EDM preconditioning writes the noisy numerical input as
+  \[
+    \frac{x_0+\sigma\epsilon}{\sqrt{\sigma_d^2+\sigma^2}}
+    =\cos\phi\,\frac{x_0}{\sigma_d}+\sin\phi\,\epsilon,\qquad
+    u=\log(\sigma/\sigma_d),\quad \phi=\arctan(e^u).
+  \]
+  \[
+    \frac{d\phi}{du}=\tfrac12\operatorname{sech}(u),\qquad
+    S_i=\left(\frac{1}{D_n}\sum_{j=1}^{D_n}
+        [\Delta u_{ij}\operatorname{sech}(\bar u_{ij})]^2\right)^{1/2}.
+  \]
+  \begin{itemize}
+    \item The angle is most sensitive to log-noise changes near $\sigma=\sigma_d$, where the signal and noise scales meet.
+    \item $\Delta u_{ij}$ is the log-noise change across interval $i$ for numerical feature $j$. The midpoint $\bar u_{ij}$ supplies the crossover weight. $S_i/2$ approximates the RMS angular change across features.
+    \item The midpoint angle error per feature is bounded by $|\Delta u_{ij}|^3/48$. The score is a heuristic for allocating solver calls. Actual correction sizes also depend on the learned drift and sampled state.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{How the Selective Sampler Runs}
+  \begin{enumerate}
+    \item Before sampling, evaluate the learned numerical noise schedules on the nominal 50-step grid. Rank the 49 eligible intervals by $S_i$. The Adult checkpoint selects indices 11--35 in ascending grid order.
+    \item At each reverse step, apply the baseline stochastic churn and call the joint denoiser. Take an Euler predictor step for the numerical values and sample the categorical transition.
+    \item At a selected interval, call the denoiser on the Euler prediction with the churned categorical state. Average the two numerical slopes for Heun and keep the categorical draw from the predictor step.
+    \item At other intervals, including the terminal step, keep the Euler update.
+  \end{enumerate}
+  \[
+    y_{\mathrm{Euler}}=\hat y+\Delta\sigma\odot d_1,\qquad
+    y_{\mathrm{Heun}}=\hat y+\tfrac12\Delta\sigma\odot(d_1+d_2).
+  \]
+  Here $\hat y$ is the churned numerical state, $\Delta\sigma$ is the feature-wise noise increment, and $d_1,d_2$ are denoiser-derived slopes.
+\end{frame}
+
+\begin{frame}{Selective Heun Reduced T4 Sampling Time by 18.8\%}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{.55\textwidth}
+      \includegraphics[width=\linewidth]{results/adult/gpu/aggregate/sampling_runtime.png}
+    \end{column}
+    \begin{column}{.43\textwidth}
+      \begin{itemize}
+        \item \textbf{35.63 to 28.94 s} per 32,561-row draw.
+        \item \textbf{99 to 75} denoiser calls per batch, or 1,584 to 1,200 calls over 16 batches.
+        \item Versus Full Heun 50, Shape, default Trend and all-pair Trend errors rose by \textbf{0.004, 0.018 and 0.014 percentage points}, respectively. Mean AUROC rose by 0.00030, with mixed differences across seeds.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \medskip
+  {\footnotesize Same Adult checkpoint, three matched seeds (401, 502, 603). Timing includes transfer to CPU and excludes metric evaluation. Error bars show sample SD. Default Trend uses 13 filtered column pairs. All-pair Trend uses 105.}
+\end{frame}
+
+\begin{frame}{Does the Angular Score Track Heun Displacement?}
+  We instrumented Full Heun 50 and measured the RMS gap between the Euler and Heun states at each eligible interval, using the same starting state and churn for both updates.
+
+  \medskip
+  \centering
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    Placement & Overlap with largest 25 & Squared displacement captured \\
+    \midrule
+    Angular & 20 / 25 & 90.64\% \\
+    Central & 22 / 25 & 96.11\% \\
+    Uniform & 12 / 25 & 49.82\% \\
+    Random  & 13 / 25 & 65.05\% \\
+    \bottomrule
+  \end{tabular}
+
+  \medskip
+  \raggedright
+  Across three draws, mean Spearman correlation was \textbf{0.772} and mean Pearson correlation was \textbf{0.549}. Central placement captured more displacement. These measurements describe corrections along the Full Heun trajectory. True integration error remains unknown.
+\end{frame}
+
+\begin{frame}{Why Use 25 Corrections on the 50-Step Grid?}
+  \centering
+  \small
+  \begin{tabular}{@{}rrrrrrr@{}}
+    \toprule
+    Corrections & Calls/batch & Time (s) & Shape (\%) & Trend (\%) & All-pair (\%) & AUROC \\
+    \midrule
+     0 & 50 & 22.56 & 1.333 & 1.907 & 2.250 & 0.91288 \\
+    10 & 60 & 25.87 & 1.065 & 1.694 & 1.852 & 0.91330 \\
+    15 & 65 & 27.45 & 1.007 & 1.635 & 1.759 & 0.91345 \\
+    20 & 70 & 29.00 & 0.964 & 1.560 & 1.681 & 0.91288 \\
+    \rowcolor{soft}\bfseries 25 & \bfseries 75 & \bfseries 28.94 & \bfseries 0.950 & \bfseries 1.511 & \bfseries 1.642 & \bfseries 0.91351 \\
+    30 & 80 & 32.11 & 0.947 & 1.499 & 1.635 & 0.91342 \\
+    40 & 90 & 35.25 & 0.946 & 1.493 & 1.628 & 0.91343 \\
+    49 & 99 & 35.63 & 0.946 & 1.493 & 1.628 & 0.91322 \\
+    \bottomrule
+  \end{tabular}
+
+  \medskip
+  \raggedright
+  Means over three seeds. The 25-correction policy improved both Trend errors over 20 at similar measured time. Going from 25 to 30 added 3.17 s for a 0.013 percentage-point drop in default Trend error.
+\end{frame}
+
+\begin{frame}{Correction Placement at 75 Calls per Batch}
+  \centering
+  \small
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    Policy & Shape (\%) & Trend (\%) & All-pair (\%) & AUROC \\
+    \midrule
+    \rowcolor{soft}Angular & 0.950 & 1.511 & 1.642 & 0.91351 \\
+    Central & 0.958 & 1.525 & 1.656 & 0.91312 \\
+    Crossover proximity & 0.954 & 1.515 & 1.648 & 0.91317 \\
+    Log-noise change & 1.110 & 1.679 & 1.841 & 0.91265 \\
+    Uniform & 1.100 & 1.682 & 1.875 & 0.91308 \\
+    Random & 1.104 & 1.658 & 1.882 & 0.91325 \\
+    First 25 in reverse order & 1.109 & 1.677 & 1.900 & 0.91259 \\
+    Last 25 in reverse order & 1.110 & 1.679 & 1.841 & 0.91265 \\
+    \bottomrule
+  \end{tabular}
+
+  \medskip
+  \raggedright
+  Central and crossover proximity share 23 and 24 of the 25 angular selections and give similar fidelity. Log-noise change alone chooses the last 25 intervals in reverse order and yields higher Trend errors. Random uses one fixed mask.
+\end{frame}
+
+\begin{frame}{Equal-Cost Comparison with Shorter Grids}
+  We evaluated the learned numerical and categorical schedules at new time points $t_i=(1-i/(N-1))^q$ with $N=38$. Each grid used 37 corrections and \textbf{75 calls per batch}, matching Selective 50.
+
+  \medskip
+  \centering
+  \small
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    Policy & Steps & Time (s) & Shape (\%) & Trend (\%) & All-pair (\%) & AUROC \\
+    \midrule
+    \rowcolor{soft}Selective 50 & 50 & 28.94 & 0.950 & 1.511 & 1.642 & 0.91351 \\
+    Full Heun, $q=0.5$  & 38 & 28.42 & 0.840 & 1.588 & 1.548 & 0.91404 \\
+    Full Heun, $q=0.75$ & 38 & 28.66 & 0.906 & 1.625 & 1.573 & 0.91427 \\
+    Full Heun, $q=1$    & 38 & 26.96 & 0.918 & 1.586 & 1.589 & 0.91409 \\
+    Full Heun, $q=1.5$  & 38 & 29.04 & 0.919 & 1.655 & 1.623 & 0.91402 \\
+    Full Heun, $q=2$    & 38 & 28.90 & 0.949 & 1.772 & 1.679 & 0.91431 \\
+    \bottomrule
+  \end{tabular}
+
+  \medskip
+  \raggedright
+  The uniform 38-step grid was fastest. $q=0.5$ gave the lowest Shape and all-pair Trend errors. Selective 50 retained 12 more categorical update opportunities and gave the lowest default Trend error of these policies.
+\end{frame}
+
+\begin{frame}{Exact and Midpoint Scores Select the Same Intervals}
+  We checked the midpoint score against the exact endpoint-angle difference on the saved Adult schedules.
+  \[
+    S_i^{\mathrm{exact}}
+    =2\left(\frac{1}{D_n}\sum_{j=1}^{D_n}
+     [\phi(u_{ij})-\phi(u_{i-1,j})]^2\right)^{1/2}.
+  \]
+  \begin{itemize}
+    \item Both formulas ranked all 49 intervals in the same order and selected indices 11--35.
+    \item The maximum absolute score difference was $0.0003293$ and the maximum relative difference was $1.29\%$. The theoretical interval bounds held in the float64 check.
+    \item Both score calculations took under $0.1$ ms in the CPU microbenchmark. The identical masks made a second GPU sampling run redundant.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[plain]
+\end{frame}
+
+% Abhay Sharma slides
+
+\section{T-Drive Road Transactions}
+
+% ================================================================== 5. problem statement
+\begin{frame}{Our problem statement}
+\keybox{\large Can TabDiff generate realistic \textbf{road-traversal transactions} (the set of roads one taxi trip used)?}
+\vspace{1em}
+\textbf{Realistic means:}
+\begin{enumerate}
+  \item \textbf{Drivable}: the roads join into one connected path
+  \item \textbf{Busy roads} stay busy
+  \item \textbf{Frequent patterns}: roads driven together stay together
+  \item \textbf{Popular paths} between two points stay the same
+\end{enumerate}
+\vspace{0.5em}
+\textbf{Use case:} share city traffic data without exposing any real driver's trips.
+\end{frame}
+
+% ================================================================== 6. the two other papers
+\begin{frame}{Two more papers we use (besides TabDiff)}
+\vspace{0.3em}
+\begin{tikzpicture}
+\node[fill=soft,rounded corners=4pt,inner sep=8pt,anchor=north west] at (0,0) {%
+\begin{minipage}[t][5.6cm][t]{0.43\textwidth}
+\raggedright\small
+{\normalsize\textbf{Popular paths from road transactions}}\\[0.2em]
+Rathan, Reddy \& Mondal, DAPD 2022\\[0.6em]
+\textbf{Role: the data model}
+\begin{itemize}
+  \item A trip = a \emph{transaction} of road segments (like a supermarket bill)
+  \item Busy roads, frequent patterns and popular paths are mined from these transactions
+  \item Gives us the table format and the evaluation
+\end{itemize}
+\end{minipage}};
+\node[fill=soft,rounded corners=4pt,inner sep=8pt,anchor=north west] at (0.5\textwidth,0) {%
+\begin{minipage}[t][5.6cm][t]{0.43\textwidth}
+\raggedright\small
+{\normalsize\textbf{DiffTraj}}\\[0.2em]
+Zhu et al., NeurIPS 2023\\[0.6em]
+\textbf{Role: the comparison model}
+\begin{itemize}
+  \item Diffusion model that generates GPS trajectories (sequences of points)
+  \item Does not use the road map
+  \item We map-match its output into the same road rows and evaluate it the same way
+\end{itemize}
+\end{minipage}};
+\end{tikzpicture}
+\end{frame}
+
+% ================================================================== 8. anti-monotone
+\begin{frame}{Monotone and anti-monotone measures}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Monotone} (order-preserving)\\
+{\small $X \subseteq Y \Rightarrow f(X) \le f(Y)$: a bigger set never scores lower}\\[0.3em]
+{\small e.g.\ total length of a set of roads}\\[0.6em]
+\textbf{Anti-monotone} (order-reversing)\\
+{\small $X \subseteq Y \Rightarrow f(Y) \le f(X)$: a bigger set never scores higher}\\[0.3em]
+{\small e.g.\ \textbf{support} (how many trips contain a set of roads)}
+\column{0.5\textwidth}
+\textbf{Toy example (5 trips)}\\[0.3em]
+\begin{tabular}{@{}lc@{}}
+\toprule
+set & support \\
+\midrule
+$\{e_2\}$ & 4 \\
+$\{e_2,e_3\}$ & 3 \\
+$\{e_1,e_2,e_3\}$ & 2 \\
+\bottomrule
+\end{tabular}\\[0.3em]
+{\small sets grow $\uparrow$, support falls $\downarrow$}
+\end{columns}
+\vspace{0.8em}
+\keybox{\textbf{Why it matters:} Apriori and FP-Growth prune with this rule: if a set is infrequent,
+every superset is too. So the pattern measure \emph{must} be anti-monotone; support counts on
+road transactions are, which is why this transaction model works.}
+\end{frame}
+
+% ================================================================== 7. FP-tree toy example
+\begin{frame}{Frequent patterns with FP-Growth: a toy example}
+\begin{columns}[T]
+\column{0.3\textwidth}
+\textbf{Toy dataset}\\[0.3em]
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+trip & $e_1$ & $e_2$ & $e_3$ & $e_4$\\
+\midrule
+A & 1 & 1 & 1 & 0\\
+B & 1 & 1 & 1 & 0\\
+C & 1 & 1 & 0 & 1\\
+D & 0 & 1 & 1 & 0\\
+E & 0 & 0 & 1 & 1\\
+\bottomrule
+\end{tabular}
+\column{0.28\textwidth}
+\textbf{Support of each road}\\[0.3em]
+\begin{tabular}{@{}lcc@{}}
+\toprule
+road & support & order\\
+\midrule
+$e_2$ & 4 & 1st\\
+$e_3$ & 4 & 2nd\\
+$e_1$ & 3 & 3rd\\
+\textcolor{bad}{$e_4$} & \textcolor{bad}{2} & \textcolor{bad}{pruned}\\
+\bottomrule
+\end{tabular}\\[0.8em]
+\tikz\node[fill=soft,rounded corners=3pt,inner sep=6pt,text width=0.8\linewidth]{\textbf{Min support = 3}};
+\column{0.38\textwidth}
+\textbf{FP-tree}\\[0.2em]
+\begin{center}
+\begin{tikzpicture}[font=\small,level distance=1.1cm,
+  every node/.style={draw=accent,rounded corners=2pt,fill=soft,inner sep=3pt},
+  level 1/.style={sibling distance=2.4cm},level 2/.style={sibling distance=1.5cm}]
+  \node[fill=white] {root}
+    child {node {$e_2{:}4$}
+      child {node {$e_3{:}3$} child {node {$e_1{:}2$}}}
+      child {node {$e_1{:}1$}}}
+    child {node {$e_3{:}1$}};
+\end{tikzpicture}
+\end{center}
+\end{columns}
+\end{frame}
+
+% ================================================================== 7. hypothesis
+\begin{frame}{Hypotheses}
+\begin{enumerate}
+  \item[\textbf{H1}] TabDiff, trained on road transactions, can generate trips that keep the
+        \textbf{busy roads, frequent patterns and popular paths} of real taxi data.
+  \item[\textbf{H2}] TabDiff does not know the road map, so some generated trips will be
+        \textbf{broken} (gaps, forks).
+  \item[\textbf{H3}] A \textbf{graph-aware sampler}, which uses the road map during generation,
+        produces \textbf{more drivable} trips than TabDiff's default sampler, \emph{without retraining}.
+  \item[\textbf{H4}] The gain comes from the map, not from re-masking itself: a \textbf{random}
+        re-masking control should not improve drivability.
+\end{enumerate}
+\end{frame}
+
+% ================================================================== 8. what we did
+\begin{frame}{What we did}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize,node distance=0.3cm,
+  st/.style={draw=accent,rounded corners=3pt,fill=soft,minimum height=1.1cm,text width=1.65cm,inner sep=3pt,align=center}]
+  \node[st] (a) {T-Drive\\GPS dots};
+  \node[st,right=of a] (b) {Map-match on OpenStreetMap};
+  \node[st,right=of b] (c) {Trips as road transactions};
+  \node[st,right=of c] (d) {Train TabDiff};
+  \node[st,right=of d,fill=accent!20] (e) {Sample: default / \textbf{graph-aware} / random};
+  \node[st,right=of e] (f) {Evaluate vs real trips};
+  \foreach \x/\y in {a/b,b/c,c/d,d/e,e/f} \draw[-{Stealth},thick] (\x) -- (\y);
+\end{tikzpicture}
+\end{center}
+\vspace{0.6em}
+\textbf{Graph-aware sampler (our extension)}
+\begin{itemize}
+  \item Builds on TabDiff's stochastic sampler, which re-masks cells \emph{blindly}
+  \item At every step we check the half-built trip against the road map
+  \item Roads causing a \textbf{fork} or a \textbf{gap} get a higher re-mask chance (set by a \emph{strength})
+  \item Same trained model; only generation changes
+\end{itemize}
+\end{frame}
+
+% ================================================================== 9. T-Drive
+\begin{frame}{Dataset: T-Drive (Microsoft Research)}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\begin{itemize}
+  \item GPS logs of \textbf{10,357 Beijing taxis}
+  \item 2--8 February 2008
+  \item \textbf{17.66 M} points, one every \textasciitilde3.5 min
+  \item One text file per taxi
+\end{itemize}
+\vspace{0.6em}
+\textbf{One record = one GPS dot}\\[0.3em]
+{\small\texttt{3, 2008-02-04 10:58:53, 116.54035, 39.92243}}\\
+{\scriptsize taxi id, time, longitude, latitude}
+\column{0.5\textwidth}
+\textbf{Cleaning}
+\begin{itemize}
+  \item Kept points inside the 5th Ring Road: 11.77 M points, 10,207 taxis
+  \item Split into trips at gaps $>$ 15 min
+  \item Dropped near-duplicate points ($<$ 30 m)
+\end{itemize}
+\vspace{0.4em}
+\keybox{\small No road names in the data: only dots. The roads come from map-matching.}
+\end{columns}
+\end{frame}
+
+% ================================================================== 10. OpenStreetMap
+\begin{frame}{OpenStreetMap: a free world map built by volunteers}
+\begin{columns}[T]
+\column{0.55\textwidth}
+\begin{itemize}
+  \item Started in 2004 (UK): ``Wikipedia for maps''
+  \item Volunteers trace roads from GPS tracks and satellite photos, and add names, one-way rules, road types
+  \item Every edit is versioned and checked by others
+  \item \textasciitilde10 M registered users; free under ODbL
+\end{itemize}
+\column{0.42\textwidth}
+\textbf{What we use}
+\begin{itemize}
+  \item Drivable roads inside Beijing's 5th Ring
+  \item \textbf{Nodes} = intersections: 34,135
+  \item \textbf{Edges} = road pieces: 76,592 (one per direction)
+\end{itemize}
+\end{columns}
+\vspace{0.8em}
+\begin{center}
+\begin{tikzpicture}[font=\small]
+  \foreach \i/\x in {1/0,2/2.5,3/5,4/7.5} \node[circle,fill=navy,inner sep=2pt,label=below:{N\i}] (n\i) at (\x,0) {};
+  \draw[-{Stealth},thick,accent] (n1) -- (n2); \draw[-{Stealth},thick,accent] (n2) -- (n3); \draw[-{Stealth},thick,accent] (n3) -- (n4);
+  \node[circle,fill=bad,inner sep=2pt,label=above:{\scriptsize GPS dot}] at (1.1,0.1) {};
+  \node[circle,fill=bad,inner sep=2pt,label=above:{\scriptsize GPS dot}] at (6.3,0.1) {};
+  \node[anchor=west,text width=5cm] at (8.2,0) {\scriptsize dots land on edges; the route is the chain of intersections joining them (HMM map-matching, 98.6\% of trips)};
+\end{tikzpicture}
+\end{center}
+\end{frame}
+
+% ================================================================== 12. dimensionality and the table
+\begin{frame}{From 76,592 roads to a 300-column table}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\textbf{Very high dimensionality}
+\begin{itemize}\setlength{\itemsep}{0.4em}
+  \item One column per road would mean \textbf{76,592 columns}, almost all 0
+  \item Not trainable on our compute (one 11 GB GPU, 6 h jobs)
+\end{itemize}
+\column{0.52\textwidth}
+\textbf{So we restricted it}
+\begin{itemize}\setlength{\itemsep}{0.4em}
+  \item A \textbf{4 km $\times$ 4 km} window around the busiest area
+  \item The \textbf{300 most-used road segments} as columns
+  \item Trips cut at loops (Reddy's rule) and clipped to these roads
+\end{itemize}
+\end{columns}
+\vspace{1.1em}
+\textbf{The table}\\[0.3em]
+\begin{tikzpicture}[stat/.style={fill=soft,rounded corners=4pt,minimum width=0.225\textwidth,minimum height=1.9cm,text width=0.2\textwidth,align=center,anchor=north west}]
+  \node[stat] at (0\textwidth,0) {{\LARGE\bfseries\color{accent}42,705}\\[0.3em]{\small trip pieces (rows)}};
+  \node[stat] at (0.25\textwidth,0) {{\LARGE\bfseries\color{accent}300 + 1}\\[0.3em]{\small categorical + numerical columns}};
+  \node[stat] at (0.5\textwidth,0) {{\LARGE\bfseries\color{accent}4.3}\\[0.3em]{\small roads per row (median 3)}};
+  \node[stat] at (0.75\textwidth,0) {{\LARGE\bfseries\color{accent}70/10/20}\\[0.3em]{\small train / val / test, split by taxi}};
+\end{tikzpicture}
+\\[0.5em]
+{\small Rows 29,378 / 4,566 / 8,761. Taxi id, time and coordinates are \emph{not} given to the model.}
+\end{frame}
+
+% ================================================================== 14. stochastic sampling and our churn
+\begin{frame}{Stochastic sampling: churn and reveal}
+\begin{columns}[T]
+\column{0.47\textwidth}
+\textbf{Each of the 50 steps does two things}\\[0.8em]
+\begin{center}
+\begin{tikzpicture}[font=\small,
+  st/.style={draw=accent,rounded corners=3pt,fill=soft,minimum height=1.2cm,text width=3.8cm,align=center}]
+  \node[st] (c) {\textbf{1. Churn}\ filled cells may go back to \texttt{[MASK]}};
+  \node[st,below=0.9cm of c] (r) {\textbf{2. Reveal}\ model predicts the masked cells, some get filled};
+  \draw[-{Stealth},thick] (c) -- (r);
+  \draw[-{Stealth},thick,accent] (r.east) -- ++(0.5,0) |- node[pos=0.25,right,font=\scriptsize]{next step} (c.east);
+\end{tikzpicture}
+\end{center}
+\vspace{0.8em}
+{\small In TabDiff, churn gives \emph{every} filled cell the same small chance $p$ of being re-masked, at random.}
+\column{0.51\textwidth}
+\textbf{Our change: graph-aware churn}\\[0.8em]
+\tikz\node[fill=soft,rounded corners=4pt,inner sep=10pt,text width=0.88\linewidth,align=center]{\Large $p' \;=\; p \;+\; (1-p)\cdot s\cdot \mathbf{1}_{\text{flagged}}$};\\[1.2em]
+\textbf{flagged} = the road map says this cell breaks the trip (fork, loose end of a broken trip, missing bridge). Unflagged cells keep $p$.\\[1.1em]
+\textbf{Strength $s$} (between 0 and 1) sets how hard a flagged cell is pushed back to \texttt{[MASK]}.
+\end{columns}
+\end{frame}
+
+
+% ================================================================== 15. graph-aware sampler: when an edge is flagged
+\begin{frame}{Graph-aware sampler: when do we flag a road?}
+\textbf{Idea:} at every step, check the half-built trip against the road map. Cells the map says are wrong are \textbf{flagged}, and only they get the higher re-mask chance $p' = p + (1-p)\,s$.
+\vspace{0.3em}
+\begin{columns}[T]
+\column{0.32\textwidth}
+\textbf{1. Fork}\\[0.2em]
+\parbox[t][3.0em][t]{\linewidth}{\small two chosen roads leave (or enter) the \emph{same} intersection}\\[0.2em]
+\begin{center}
+\begin{tikzpicture}[>={Stealth},n/.style={circle,fill=navy,inner sep=1.6pt},r/.style={very thick,bad},g/.style={very thick,accent}]
+  \useasboundingbox (-0.1,-0.7) rectangle (2.5,0.7);
+  \node[n] (a) at (0,0) {}; \node[n] (b) at (1.2,0) {}; \node[n] (c) at (2.3,0.6) {}; \node[n] (d) at (2.3,-0.6) {};
+  \draw[g,->] (a) -- (b); \draw[r,->] (b) -- (c); \draw[r,->] (b) -- (d);
+\end{tikzpicture}
+\end{center}
+\parbox[t][2.0em][t]{\linewidth}{\small flag \textcolor{bad}{both} roads}
+\column{0.32\textwidth}
+\textbf{2. Loose end}\\[0.2em]
+\parbox[t][3.0em][t]{\linewidth}{\small the trip is in 2 or more separate pieces: flag the roads at the ends of each piece}\\[0.2em]
+\begin{center}
+\begin{tikzpicture}[>={Stealth},n/.style={circle,fill=navy,inner sep=1.6pt},r/.style={very thick,bad},g/.style={very thick,accent}]
+  \useasboundingbox (-0.1,-0.7) rectangle (2.5,0.7);
+  \node[n] (a) at (0,0) {}; \node[n] (b) at (1,0) {}; \node[n] (c) at (1.5,0) {}; \node[n] (d) at (2.5,0) {};
+  \draw[r,->] (a) -- (b); \draw[r,->] (c) -- (d);
+\end{tikzpicture}
+\end{center}
+\parbox[t][2.0em][t]{\linewidth}{\small flag the \textcolor{bad}{road at each piece end}}
+\column{0.32\textwidth}
+\textbf{3. Missing bridge}\\[0.2em]
+\parbox[t][3.0em][t]{\linewidth}{\small the trip is broken and a road that could join the pieces was set to ``off''}\\[0.2em]
+\begin{center}
+\begin{tikzpicture}[>={Stealth},n/.style={circle,fill=navy,inner sep=1.6pt},r/.style={very thick,bad,dashed},g/.style={very thick,accent}]
+  \useasboundingbox (-0.1,-0.7) rectangle (2.5,0.7);
+  \node[n] (a) at (0,0) {}; \node[n] (b) at (1,0) {}; \node[n] (c) at (1.5,0) {}; \node[n] (d) at (2.5,0) {};
+  \draw[g,->] (a) -- (b); \draw[r,->] (b) -- (c); \draw[g,->] (c) -- (d);
+\end{tikzpicture}
+\end{center}
+\parbox[t][2.0em][t]{\linewidth}{\small flag the \textcolor{bad}{``off'' road} so the model can switch it on}
+\end{columns}
+\vspace{0.3em}
+\tikz\node[fill=soft,rounded corners=3pt,inner sep=6pt,text width=0.96\textwidth]{\small Flagged cells are re-masked with the higher chance, then the \emph{model} decides again whether the road is 0 or 1. We never write a value ourselves. Same trained model, no retraining.};
+\end{frame}
+
+
+% ================================================================== 16. metrics
+\begin{frame}{How we evaluate: what we measure and why}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}R{0.19\textwidth}R{0.35\textwidth}R{0.37\textwidth}@{}}
+\toprule
+\textbf{Question} & \textbf{Metric} & \textbf{Why this metric} \\
+\midrule
+Is the trip drivable? & \textbf{Valid share}: roads form one connected path (no gap, fork or loop); roads per trip & The use case needs trips a car can drive; length catches trips that are valid only because they are tiny \\
+Same busy roads? & \textbf{Spearman} correlation of road counts; overlap of the 25 busiest roads & Busiest roads are the first thing a planner looks at \\
+Same roads driven together? & \textbf{Jaccard} overlap of frequent road sets (FP-Growth, same minimum support for real and fake) & Patterns need roads to be connected, which independent counts cannot give \\
+Same popular routes? & Reddy's popularity score, \textbf{Kendall $\tau$} between route rankings & The question the source paper asks \\
+Copies of training? & \textbf{Exact-copy share} of fake trips found in training & Sanity check for memorisation \\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+% ================================================================== 17. what we compare
+\begin{frame}{What we compare}
+\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}R{0.24\textwidth}R{0.42\textwidth}R{0.24\textwidth}@{}}
+\toprule
+\textbf{System} & \textbf{What it is} & \textbf{Why it is there} \\
+\midrule
+Real test trips & Real held-out trips scored against real training trips & Ceiling: best possible score \\
+Independent & Each road switched on alone with its real frequency & Counts alone prove nothing \\
+\rowcolor{soft}\textbf{TabDiff default} & Our trained model with TabDiff's own sampler & Baseline sampler \\
+\rowcolor{soft}\textbf{TabDiff + graph-aware} & Same model, map-guided re-masking ($s=0.1$) & Our extension \\
+\rowcolor{soft}\textbf{TabDiff + random} & Same model, same number of cells re-masked at random places ($s=0.1$) & Control: is it the map? \\
+DiffTraj (fine-tuned, scratch) & GPS-trajectory diffusion without a map; we map-match its output into the same rows & Other generative model \\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+% ================================================================== 18. setup
+\begin{frame}{Experiment setup}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\textbf{Data and runs}
+\begin{itemize}\setlength{\itemsep}{0.4em}
+  \item Real trips from taxis the model never saw: \textbf{8,761 test rows}
+  \item Every run generates \textbf{8,761 fake rows}, so counts are comparable
+  \item \textbf{3 random seeds} (10, 11, 12); we report mean $\pm$ 95\% interval
+\end{itemize}
+\column{0.52\textwidth}
+\textbf{Choices made on validation, not test}
+\begin{itemize}\setlength{\itemsep}{0.4em}
+  \item Checkpoint: \textbf{epoch 750} (best of epochs 500--2000 on 4,566 validation rows)
+  \item Re-mask strength: \textbf{$s = 0.1$}
+  \item Minimum support for patterns: median road count in training (423), rescaled to the table size (126)
+\end{itemize}
+\end{columns}
+\vspace{1.2em}
+\tikz\node[fill=soft,rounded corners=3pt,inner sep=7pt,text width=0.96\textwidth]{\small All three TabDiff variants use \textbf{one trained model}; only the sampling step differs.};
+\end{frame}
+
+% ================================================================== 19. main table
+\begin{frame}{Results: all systems on the test set}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{center}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \textbf{Drivable} & \textbf{Roads / trip} & \textbf{Spearman} & \textbf{Pattern Jaccard} \\
+\midrule
+\textcolor{gray}{Real test trips (ceiling)} & \textcolor{gray}{100\%} & \textcolor{gray}{4.26} & \textcolor{gray}{0.87} & \textcolor{gray}{0.60} \\
+Independent & 6\% & 4.28 & 0.91 & 0.00 \\
+\midrule
+TabDiff default & 61\% & 3.86 & 0.81 & 0.10 \\
+\rowcolor{soft}\textbf{TabDiff + graph-aware} & \textbf{87\%} & 2.57 & 0.52 & 0.03 \\
+TabDiff + random control & 63\% & 3.85 & 0.81 & 0.11 \\
+\midrule
+DiffTraj, fine-tuned & 84\% & 3.86 & 0.62 & 0.34 \\
+DiffTraj, from scratch & 71\% & 3.70 & 0.58 & 0.02 \\
+\bottomrule
+\end{tabular}
+\end{center}
+{\footnotesize Mean of 3 seeds. Real roads per trip: 4.26. Drivable share intervals are at most $\pm$0.02.}
+\end{frame}
+
+% ================================================================== 20. bar chart
+\begin{frame}{Drivable trips: the graph-aware sampler closes most of the gap}
+\begin{center}
+\begin{tikzpicture}[lab/.style={anchor=east,font=\small},val/.style={anchor=west,font=\small},
+  bar/.style={fill=gray!35,minimum height=0.42cm,anchor=west,inner sep=0}]
+  \node[lab] at (3.9,0) {Independent}; \node[bar,minimum width=0.35cm] at (4.0,0) {}; \node[val] at (4.45,0) {6\%};
+  \node[lab] at (3.9,-0.6) {TabDiff default}; \node[bar,minimum width=3.66cm] at (4.0,-0.6) {}; \node[val] at (7.75,-0.6) {61\%};
+  \node[lab] at (3.9,-1.2) {TabDiff + random}; \node[bar,minimum width=3.76cm] at (4.0,-1.2) {}; \node[val] at (7.85,-1.2) {63\%};
+  \node[lab] at (3.9,-1.8) {DiffTraj, scratch}; \node[bar,minimum width=4.25cm] at (4.0,-1.8) {}; \node[val] at (8.35,-1.8) {71\%};
+  \node[lab] at (3.9,-2.4) {DiffTraj, fine-tuned}; \node[bar,minimum width=5.03cm] at (4.0,-2.4) {}; \node[val] at (9.1,-2.4) {84\%};
+  \node[lab,font=\small\bfseries] at (3.9,-3.0) {TabDiff + graph-aware}; \node[bar,fill=accent,minimum width=5.22cm] at (4.0,-3.0) {}; \node[val,font=\small\bfseries] at (9.3,-3.0) {87\%};
+  \node[lab] at (3.9,-3.6) {\textcolor{gray}{Real test trips}}; \node[bar,minimum width=6.0cm] at (4.0,-3.6) {}; \node[val] at (10.05,-3.6) {100\%};
+\end{tikzpicture}
+\end{center}
+\vspace{0.3em}
+{\small Re-masking at random does nothing (61\% $\to$ 63\%); re-masking the cells the map flags gives 87\%.}
+\end{frame}
+
+% ================================================================== 21. graph vs default vs random
+\begin{frame}{Graph-aware vs default vs random: a clear trade-off}
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{center}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \textbf{Default} & \textbf{Random ($s{=}0.1$)} & \textbf{Graph-aware ($s{=}0.1$)} & \textbf{Real} \\
+\midrule
+Drivable trips & 61\% & 63\% & \textcolor{good}{\textbf{87\%}} & 100\% \\
+Roads per trip & 3.86 & 3.85 & \textcolor{bad}{2.57} & 4.26 \\
+Busy-road Spearman & 0.81 & 0.81 & \textcolor{bad}{0.52} & 0.87 \\
+Pattern Jaccard & 0.10 & 0.11 & \textcolor{bad}{0.03} & 0.60 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.4em}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{What it shows}
+\begin{itemize}\setlength{\itemsep}{0.3em}
+  \item Random $\approx$ default: re-masking alone does not help
+  \item The gain is \textbf{specific to the map}
+\end{itemize}
+\column{0.5\textwidth}
+\textbf{What it costs}
+\begin{itemize}\setlength{\itemsep}{0.3em}
+  \item Fixing a trip often removes roads, so trips get shorter
+  \item Busy roads and patterns match worse
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ================================================================== 22. vs DiffTraj and baselines
+\begin{frame}{Against DiffTraj and the baselines}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{DiffTraj}
+\begin{itemize}\setlength{\itemsep}{0.35em}
+  \item Fine-tuned: 84\% drivable, 3.86 roads per trip, \textbf{pattern Jaccard 0.34}, the best of any generative model
+  \item From scratch on our data: 71\% drivable, patterns 0.02, weaker than every TabDiff variant
+  \item Busy roads: default TabDiff (0.81) beats DiffTraj (0.62)
+\end{itemize}
+\column{0.5\textwidth}
+\textbf{Independent baseline}
+\begin{itemize}\setlength{\itemsep}{0.35em}
+  \item \textbf{Independent}: busy roads 0.91 but only 6\% drivable and no patterns, so counts alone prove nothing
+  \item Matching the busy roads is easy; connected trips and frequent patterns are what separate the models
+\end{itemize}
+\end{columns}
+\vspace{0.8em}
+\tikz\node[fill=soft,rounded corners=3pt,inner sep=7pt,text width=0.96\textwidth]{\small \textbf{Popular paths:} top-3 agreement is 1.0 for every system, so it does not separate them, and $\tau$ is noisy with 26 queries. The comparison rests on the other metrics.};
+\end{frame}
+
+% ================================================================== 23. privacy
+\begin{frame}{Copies of training trips}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}lc@{}}
+\toprule
+\textbf{System} & \textbf{Exact copies} \\
+\midrule
+Independent & 0.1\% \\
+TabDiff default & 47\% \\
+TabDiff + random & 49\% \\
+DiffTraj, scratch & 49\% \\
+TabDiff + graph-aware & 62\% \\
+DiffTraj, fine-tuned & 63\% \\
+\textcolor{gray}{Real test trips} & \textcolor{gray}{99\%} \\
+\bottomrule
+\end{tabular}
+\column{0.5\textwidth}
+\textbf{How to read it}
+\begin{itemize}\setlength{\itemsep}{0.4em}
+  \item Trips are short (median 3 roads), and many taxis drive the same stretch
+  \item So even \emph{unseen real} trips are exact copies of training trips 99\% of the time
+  \item Copies are therefore not proof of memorisation; the diffusion models sit \textbf{below} real data
+  \item The graph sampler produces shorter trips, so more of them happen to match
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ================================================================== 24. takeaways
+\begin{frame}{Takeaways}
+\begin{enumerate}\setlength{\itemsep}{0.7em}
+  \item TabDiff trained on road transactions learns \textbf{busy roads} well (Spearman 0.81), but only \textbf{61\%} of its trips are drivable.
+  \item The \textbf{graph-aware sampler} lifts drivable trips to \textbf{87\%} with no retraining, and the random control shows the gain comes from the map.
+  \item The price is \textbf{shorter trips} and weaker busy-road and pattern agreement.
+  \item \textbf{DiffTraj} (fine-tuned) matches patterns best among the generative models, but is weaker on busy roads.
+\end{enumerate}
+\end{frame}
+
+
+% ================================================================== 25. the reveal
+\begin{frame}{Not as perfect as it looks: a simple Markov chain}
+\footnotesize
+\renewcommand{\arraystretch}{1.25}
+\begin{center}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & \textbf{Drivable} & \textbf{Roads/trip} & \textbf{Spearman} & \textbf{Pattern J.} & \textbf{Copies} \\
+\midrule
+\rowcolor{soft}\textbf{Markov chain} & \textbf{100\%} & 4.31 & \textbf{0.93} & \textbf{0.51} & 93\% \\
+TabDiff default & 61\% & 3.86 & 0.81 & 0.10 & 47\% \\
+TabDiff + graph-aware & 87\% & 2.57 & 0.52 & 0.03 & 62\% \\
+DiffTraj, fine-tuned & 84\% & 3.86 & 0.62 & 0.34 & 63\% \\
+\textcolor{gray}{Real test trips} & \textcolor{gray}{100\%} & \textcolor{gray}{4.26} & \textcolor{gray}{0.87} & \textcolor{gray}{0.60} & \textcolor{gray}{99\%} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.2em}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Why it wins}
+\begin{itemize}\setlength{\itemsep}{0.25em}
+  \item It builds a trip road by road along connected roads: drivable by design
+  \item Trips are short (median 3 roads), so ``next road given this road'' captures most of the structure
+\end{itemize}
+\column{0.5\textwidth}
+\textbf{Fair caveats}
+\begin{itemize}\setlength{\itemsep}{0.25em}
+  \item It is fitted on the \emph{ordered} trips; TabDiff only sees the set of roads
+  \item It copies training trips 93\% of the time
+  \item Its pattern score varies across seeds ($0.51 \pm 0.29$)
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\section{Conclusion}
+
+\begin{frame}{Project Takeaways}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.48\textwidth}
+    \textbf{Graph-aware remasking on T-Drive}
+    \begin{itemize}
+      \item Raw drivable sets increased from \textbf{61\% to 87\%}.
+      \item Generated sets were shorter and road-use agreement fell. Validity at equal segment count remains open.
+    \end{itemize}
+    \column{0.48\textwidth}
+    \textbf{Selective Heun correction on Adult}
+    \begin{itemize}
+      \item Sampling took \textbf{18.8\% less time} with all 50 categorical update opportunities.
+      \item Default Trend error increased by 0.018 percentage points versus Full Heun 50. Shorter grids performed better on some other fidelity measures.
+    \end{itemize}
+  \end{columns}
+  \vspace{0.7em}
+  \keybox{\textbf{Both extensions reuse trained checkpoints.} The T-Drive sampler revisits road-segment choices and the Adult sampler saves denoiser calls.}
+\end{frame}
+
+\section{References}
+
+\begin{frame}{References for Selective Heun Correction}
+  \begin{itemize}
+    \setlength{\itemsep}{0.9em}
+    \item J. Shi, M. Xu, H. Hua, H. Zhang, S. Ermon, and J. Leskovec.
+      \href{https://proceedings.iclr.cc/paper_files/paper/2025/hash/5c882988ce5fac487974ee4f415b96a9-Abstract-Conference.html}
+      {\textcolor{accent}{\emph{TabDiff: A Mixed-Type Diffusion Model for Tabular Data Generation}}}.
+      ICLR 2025.\\
+      \textbf{Baseline model and sampler.} See Section 2.4 for mixed-type stochastic sampling.
+    \item T. Karras, M. Aittala, T. Aila, and S. Laine.
+      \href{https://proceedings.neurips.cc/paper_files/paper/2022/hash/a98846e9d9cc01cfb87eb694d946ce6b-Abstract.html}
+      {\textcolor{accent}{\emph{Elucidating the Design Space of Diffusion-Based Generative Models}}}.
+      NeurIPS 2022.\\
+      \textbf{Numerical method.} EDM preconditioning and the Euler--Heun update in Algorithm 1.
+    \item S. S. Sahoo et al.
+      \href{https://proceedings.neurips.cc/paper_files/paper/2024/hash/eb0b13cc515724ab8015bc978fdde0ad-Abstract.html}
+      {\textcolor{accent}{\emph{Simple and Effective Masked Diffusion Language Models}}}.
+      NeurIPS 2024.\\
+      \textbf{Categorical background.} Absorbing-mask diffusion underlies TabDiff's categorical branch.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[plain]
+  \centering
+  {\fontsize{36}{42}\selectfont\bfseries\color{navy}Thank you\par}
+  \vspace{0.7em}
+  {\Large\color{accent}Questions?\par}
+  \vspace{1.5em}
+  {\normalsize Gradient Gladiators\par}
+  {\small Abhay Sharma and Naveen Kumar\par}
+\end{frame}
+
+\end{document}

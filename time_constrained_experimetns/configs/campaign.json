@@ -1,0 +1,29 @@
+{
+  "samples": 32561,
+  "batch_size": 2048,
+  "seeds": [
+    401,
+    502,
+    603
+  ],
+  "placement_seed": 1701,
+  "threads": 4,
+  "checkpoint_sha256": "764926b277852724a47658e2671d0fdf09eeb2c3a14174581846f5168dfe8ccb",
+  "budgets": [
+    0,
+    10,
+    15,
+    20,
+    25,
+    30,
+    40,
+    49
+  ],
+  "grid_exponents": [
+    0.5,
+    0.75,
+    1,
+    1.5,
+    2
+  ]
+}

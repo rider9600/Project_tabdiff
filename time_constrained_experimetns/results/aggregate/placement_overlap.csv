@@ -1,0 +1,10 @@
+policy,angular,exact,log_change,proximity,central,uniform,random,first_reverse,last_reverse
+angular,25,25,15,24,23,13,14,11,15
+exact,25,25,15,24,23,13,14,11,15
+log_change,15,15,25,14,13,13,12,1,25
+proximity,24,24,14,25,24,12,14,12,14
+central,23,23,13,24,25,13,13,13,13
+uniform,13,13,13,12,13,25,10,13,13
+random,14,14,12,14,13,10,25,14,12
+first_reverse,11,11,1,12,13,13,14,25,1
+last_reverse,15,15,25,14,13,13,12,1,25

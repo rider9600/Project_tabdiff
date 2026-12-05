@@ -6,8 +6,8 @@ TabDiff generates tables with both numerical and categorical columns. We reprodu
 
 | Workstream | Report, slides, and evidence |
 | --- | --- |
-| Course project | [Final report](report/main.pdf), [presentation](presentation/presentation.pdf), and [speaker notes](presentation/speaker-notes.md) |
-| Adult reproduction and selective Heun correction | [Reproduction results](results/adult/reproduction/), [CPU and GPU benchmarks](results/adult/), [sampler implementation](extensions/fast_sampler.py), and [reproduction guide](docs/reproduce-adult.md) |
+| Course project | [Final report](report/main.pdf), [combined presentation](combined_presenta.pdf), and [presentation source](combined_presenta.tex) |
+| Adult reproduction and selective Heun correction | [Reproduction results](results/adult/reproduction/), [CPU and GPU benchmarks](results/adult/), [supplementary experiments](time_constrained_experimetns/results.md), [sampler implementation](extensions/fast_sampler.py), and [reproduction guide](docs/reproduce-adult.md) |
 | T-Drive road transactions and graph-aware sampling | [T-Drive report](docs/report/main.tex), [Beamer slides](docs/presentations/final_beamer/presentation.pdf), [PowerPoint slides](docs/presentations/Final_Presentation.pptx), [road transaction code](src/roadtx/), and [evaluation](docs/results_tdrive.md) |
 
 ## Research contributions
@@ -42,7 +42,7 @@ Local private archives and build outputs live under `workspace/`, which is Git-i
 
 ## Quick start
 
-1. **Read the submission.** Open the [report](report/main.pdf), [Beamer deck](presentation/presentation.pdf), [30-minute speaker notes](presentation/speaker-notes.md), or [viva guide](docs/study-guide.md).
+1. **Read the submission.** Open the [report](report/main.pdf) and [combined presentation](combined_presenta.pdf). The [earlier Beamer deck](presentation/presentation.pdf), [speaker notes](presentation/speaker-notes.md), and [viva guide](docs/study-guide.md) provide additional context.
 2. **Reproduce Adult.** Follow the [checkpoint, data and environment setup](docs/reproduce-adult.md). The [Kaggle notebook](experiments/notebooks/Adult_Full_Table_Kaggle_GPU.ipynb) is the verified GPU workflow. It uses the private offline bundle and runs the GPU smoke test, then seeds 401, 502, and 603. The Windows instructions cover the CPU comparison.
 3. **Inspect or build.** Read the raw manifests in [results/](results) or follow the [LaTeX build instructions](docs/build.md). The [T-Drive data and provenance notes](docs/tdrive.md) document the separate authorized workflow.
 
