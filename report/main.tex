@@ -3,18 +3,19 @@
 \usepackage{amsmath,amssymb,booktabs,graphicx,tabularx}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{pdftitle={TabDiff: Adult Reproduction, Selective Correction, and Road-Graph Sampling},
-            pdfauthor={DFMGAI Project Team}}
+            pdfauthor={Naveen Kumar and Abhay Sharma}}
 \newcommand{\R}{\mathbb R}
 \newcommand{\E}{\mathbb E}
 \newcommand{\cM}{\mathtt{MASK}}
+\newcommand{\repoMain}{https://github.com/rider9600/Project_tabdiff/blob/main}
 \title{TabDiff\\[2pt]\large Adult Reproduction, Selective Correction, and Road-Graph Sampling}
-\author{DFMGAI Project Team}
-\date{December 1, 2026}
+\author{Naveen Kumar and Abhay Sharma}
+\date{December 5, 2026}
 
 \begin{document}
 \maketitle
 \begin{abstract}
-We reproduce unconditional Adult synthesis with one independently trained TabDiff checkpoint and evaluate two inference changes. Selective numerical correction retains the 50-step mixed sampler and applies Heun at 25 selected steps. Across three full-table draws per policy on a Tesla T4, it uses 75 versus 99 denoiser calls per batch and lowers mean sampling time from 35.63 to 28.94 seconds. Mean default Trend error increases from 1.493\% to 1.511\% relative to full Heun. We derive a midpoint error bound for the angular quantity used to rank steps and compare the rule with shorter grids and fixed placements. In a separate T-Drive application, published aggregates show graph-aware remasking increasing drivable segment sets from 61.03\% to 87.00\%, alongside lower segment counts and weaker road-use agreement. The Adult evidence is conditional on one checkpoint. The T-Drive aggregates leave the role of shorter sets unresolved.
+We reproduce unconditional Adult synthesis with one independently trained TabDiff checkpoint and evaluate two inference changes. Selective numerical correction retains the 50-step mixed sampler and applies Heun at 25 selected steps. Across three full-table draws per policy on a Tesla T4, it uses 75 versus 99 denoiser calls per batch and lowers mean sampling time from 35.63 to 28.94 seconds. Mean default Trend error increases from 1.493\% to 1.511\% relative to full Heun. We derive a midpoint error bound for the angular ranking rule and evaluate correction magnitude, budget, placement, shorter grids, and exact angular scoring. In a separate T-Drive application, graph-aware remasking increases raw drivable-set validity from 61.03\% to 87.00\%, alongside lower segment counts and weaker road-use agreement. The Adult evidence is conditional on one checkpoint. T-Drive validity at equal segment counts remains unresolved.
 \end{abstract}
 
 \section{Problem statement and motivation}
@@ -117,7 +118,7 @@ For a partial row, let $x^+_e$ indicate a decided on-segment. Let $A_{\rm out}$ 
 \begin{equation}
  m'_e=m_e+(1-m_e)\lambda F_e.
 \end{equation}
-The sampler remasks decided values with the resulting probability, then applies the trained categorical reverse model. The update gives the denoiser another chance to choose on or off. It introduces no hard path constraint or transition-balance argument that would establish preservation of the original model distribution. Sparse on-indicators make removal a plausible route to higher validity. The experiment does not identify the contribution of that mechanism.
+The default T-Drive sampler has $m_e=0$ because the released implementation disables stochastic churn on all-categorical tables. The graph-aware sampler remasks decided values with probability $m'_e$, then applies the trained categorical reverse model. The update gives the denoiser another chance to choose on or off. A generated set can still fail the path check. For sparse rows, removing segments could explain part of the validity increase. The aggregates leave that contribution unresolved.
 
 \section{Published T-Drive results and limitations}
 The published test aggregates at epoch 750 compare default, random remask and graph remask at reported strength $0.1$, across TabDiff sampling seeds 10--12. The published validation record and report document the choice of checkpoint and strength \cite{tdriveeval,tdrivesel,abhayreport}. We recompute summary rates only from these published aggregates. Table~\ref{tab:roads} averages the run-level summaries except the validity and gap rates, which use pooled counts reconstructed from rounded proportions with a unique compatible count at 8,761 rows per draw. The real reference uses one split. Other methods use three draws.
@@ -138,9 +139,11 @@ For cardinality $K=|E_x|$ and validity event $V$,
 The aggregate increase could reflect changes in either factor. Empty-row rates are 0.37\% for default and 0.79\% for graph. Conditioning on nonempty rows still gives 61.25\% and 87.69\%, respectively. Empty rows alone cannot account for the increase, and this comparison still includes singletons. The published data do not identify equal-cardinality validity, validity at $K\ge2$, cardinality-standardized validity, or a length-matched random-deletion control. These analyses require authorized row-level evidence. The T-Drive data policy restricts redistribution, and this submission carries only published summaries \cite{tdrivepolicy}.
 
 \section{Conclusions, contributions and reproducibility}
-The Adult workstream reproduced the archived Adult run, implemented the inference-only correction budget, and froze 24 CPU comparisons and 18 GPU comparisons. The T-Drive workstream led by Abhay contributed road transactions, the graph-aware sampler, and its published evaluation. Reducing from 99 to 75 calls per batch retained the 50-step grid and lowered measured GPU time by 18.8\%, with small increases in measured fidelity errors relative to full Heun. The 49-call baseline was faster, and the 75-call matched controls offer competing quality trade-offs. Sampling seeds estimate variation conditional on the checkpoint, not training-to-training uncertainty.
+Naveen Kumar reproduced TabDiff on Adult, implemented selective numerical correction, and evaluated it in the CPU, base GPU, and supplementary GPU campaigns. Selective 50 lowered mean T4 sampling time by 18.8\% relative to Full Heun 50 while keeping all 50 categorical update opportunities. The 49-call Full Heun 25 baseline ran faster with higher default Trend error. At 75 calls, shorter grids favored some fidelity measures, while Selective 50 had the lowest default Trend error among the grid comparisons. The three seeds measure sampling variation for a single trained checkpoint.
 
-The repository stores the exact Adult manifests, software settings, hook counts, aggregate tables, and plots. The README records the checkpoint checksum and trusted access procedure, CPU setup, and Kaggle workflow. The benchmark uses public UCI Adult files, a private checkpoint archive, and seeded policy order. The T-Drive published summary is pinned to its source commit. The report and slides compile from repository-relative sources with pdfLaTeX.
+Abhay Sharma developed the T-Drive transaction representation, implemented graph-aware remasking, and evaluated the resulting road sets. Raw validity increased, alongside shorter sets and weaker road-use rank agreement. The aggregate results leave validity at equal segment counts unresolved.
+
+The \href{\repoMain/docs/README.md}{repository guide} identifies the code, results, and submission files. The \href{\repoMain/docs/reproduce-adult.md}{Adult reproduction guide} records the checkpoint checksum, authorized input access, CPU setup, and Kaggle workflow. The \href{\repoMain/time_constrained_experimetns/results.md}{supplementary experiment notes} link to the aggregate tables, plots, and full Adult output archive. The \href{\repoMain/docs/tdrive.md}{T-Drive provenance notes} record the source commit and row-level data restrictions. The \href{\repoMain/docs/build.md}{build guide} lists the report and presentation entry points.
 
 \begin{thebibliography}{99}
 \bibitem{tabdiff} J. Shi, M. Xu, H. Hua, H. Zhang, S. Ermon, and J. Leskovec. \href{https://proceedings.iclr.cc/paper_files/paper/2025/file/5c882988ce5fac487974ee4f415b96a9-Paper-Conference.pdf}{TabDiff: A Mixed-Type Diffusion Model for Tabular Data Generation}. ICLR, 2025. \href{https://github.com/MinkaiXu/TabDiff}{Official code}.

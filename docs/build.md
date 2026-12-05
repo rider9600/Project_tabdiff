@@ -1,19 +1,34 @@
-# Build the report and presentation
+# Build the report and presentations
 
-The submission includes the [report PDF](../report/main.pdf), the [Beamer PDF](../presentation/presentation.pdf), and the [slide-by-slide notes](../presentation/speaker-notes.md). The source directories contain the main LaTeX files. Their tables and figures are read from the tracked results, including one canonical Adult reproduction figure.
+The two submission files are the [combined report](../report/main.pdf) and [combined presentation](../combined_presenta.pdf). The [repository guide](README.md) lists the standalone and earlier versions.
 
-Use a LaTeX installation with `pdflatex`, Beamer, and the packages declared by the source documents. From the repository root in PowerShell, run:
+| Output | LaTeX source | Compile from |
+| --- | --- | --- |
+| Combined report | [report/main.tex](../report/main.tex) | report/ |
+| Combined presentation | [combined_presenta.tex](../combined_presenta.tex) | Repository root |
+| Standalone Adult slides | [final.tex](../final.tex) | Repository root |
+| Standalone T-Drive slides | [abhay_presentation.tex](../abhay_presentation.tex) | Repository root |
+| Earlier joint Beamer deck | [presentation/presentation.tex](../presentation/presentation.tex) | presentation/ |
+
+Use pdfLaTeX with Beamer and the packages declared in the sources. The builds read tracked figures and summary tables. Run this from the repository root in PowerShell.
 
 ```powershell
-$tabdiffBuild = (New-Item -ItemType Directory -Force workspace/build).FullName
-$targets = @{ report = 'main.tex'; presentation = 'presentation.tex' }
-foreach ($source in @('report', 'presentation')) {
-    $output = (New-Item -ItemType Directory -Force (Join-Path $tabdiffBuild $source)).FullName
-    Push-Location $source
+$repo = (Get-Location).Path
+$build = (New-Item -ItemType Directory -Force (Join-Path $repo 'workspace/build')).FullName
+$targets = @(
+    @{ Name = 'report'; Directory = 'report'; Source = 'main.tex' }
+    @{ Name = 'combined'; Directory = '.'; Source = 'combined_presenta.tex' }
+    @{ Name = 'adult-slides'; Directory = '.'; Source = 'final.tex' }
+    @{ Name = 'tdrive-slides'; Directory = '.'; Source = 'abhay_presentation.tex' }
+    @{ Name = 'earlier-deck'; Directory = 'presentation'; Source = 'presentation.tex' }
+)
+foreach ($target in $targets) {
+    $output = (New-Item -ItemType Directory -Force (Join-Path $build $target.Name)).FullName
+    Push-Location (Join-Path $repo $target.Directory)
     try {
         for ($pass = 1; $pass -le 2; $pass++) {
-            pdflatex -interaction=nonstopmode -halt-on-error -file-line-error "-output-directory=$output" $targets[$source]
-            if ($LASTEXITCODE -ne 0) { throw "LaTeX failed for $source." }
+            pdflatex -interaction=nonstopmode -halt-on-error -file-line-error "-output-directory=$output" $target.Source
+            if ($LASTEXITCODE -ne 0) { throw "LaTeX failed for $($target.Source)." }
         }
     } finally {
         Pop-Location
@@ -21,4 +36,4 @@ foreach ($source in @('report', 'presentation')) {
 }
 ```
 
-The new PDFs and auxiliary files appear in `workspace/build/report/` and `workspace/build/presentation/`. Keep intermediate build files in that directory so both passes use the same reference data.
+Each PDF and its auxiliary files appear in a named subfolder of workspace/build/. Both passes use that same directory to resolve references.

@@ -6,5 +6,6 @@
 | [results/adult-preliminary/](results/adult-preliminary) | Early Adult fidelity metrics and the corresponding figure. |
 | [results/adult-cpu-pilot/](results/adult-cpu-pilot) | Earlier correction-placement pilot on seeds 17, 29, and 43, with its original table and presentation fragment. |
 | [reports/](reports) | The earlier research agenda and unimplemented proposals. |
+| [Supplementary experiment plan](notes/adult-supplementary-experiment-plan.txt) | Original Adult GPU campaign plan. The completed experiments are documented in the [supplementary results](../time_constrained_experimetns/results.md). |
 
-The active submission uses [results/](../results), the [report](../report/main.pdf), and the [presentation](../presentation/presentation.pdf).
+The submission uses [results/](../results), the [combined report](../report/main.pdf), and the [combined presentation](../combined_presenta.pdf).

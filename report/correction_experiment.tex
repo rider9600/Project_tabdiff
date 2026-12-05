@@ -46,7 +46,7 @@ The CPU comparison has eight policies at 2,048 rows and sampling seeds 101, 202,
 \resizebox{\linewidth}{!}{\input{../results/adult/cpu/table.tex}}
 \end{table}
 
-On CPU, Schedule 50 is 12.54\% faster on average than Full Heun 50 (36.62 versus 41.87 s). Schedule 50 has lower mean Shape and both Trend errors than the uniform and random placement controls. These two controls are evaluated only on CPU. Uniform selects odd nonterminal indices. Random selects one 25-index mask using seed 1701, reused across the three draws. Central selects indices 13--37. Comparisons with a fixed random mask do not measure variability across different random placements.
+On CPU, Schedule 50 is 12.54\% faster on average than Full Heun 50 (36.62 versus 41.87 s). Schedule 50 has lower mean Shape and both Trend errors than the uniform and random placement controls. The later supplementary GPU campaign also tests these controls. Uniform selects odd nonterminal indices. Random selects one 25-index mask using seed 1701, reused across the three draws. Central selects indices 13--37. Comparisons with a fixed random mask do not measure variability across different random placements.
 
 \begin{table}[htbp]
 \centering
@@ -74,3 +74,19 @@ At the same 50-step grid and 75 NFE, Schedule 50 has lower Shape and all-pair Tr
 \caption{Measured T4 sampling time per full Adult table. Error bars show sample standard deviations.}
 \label{fig:gpu-time}
 \end{figure}
+
+\section{Supplementary Adult GPU experiments}
+\label{sec:adult-supplementary}
+The supplementary campaign used the same epoch-8,000 checkpoint, Tesla T4, and sampling seeds 401, 502, and 603. Each full draw generated 32,561 rows. The campaign added 48 full-size draws. Its 75 comparison entries include 27 reused entries from the 18 base GPU runs, since some controls appear in multiple experiments. The \href{\repoMain/time_constrained_experimetns/results.md}{supplementary results} provide the full protocol and per-seed tables.
+
+\paragraph{Correction magnitude.}
+Along Full Heun 50 trajectories, the angular score had mean Spearman correlation 0.772 with the RMS displacement from Euler to Heun. Angular placement captured 90.64\% of the squared displacement, and central placement captured 96.11\%. This comparison measures the change introduced by the corrector along the sampled trajectory. The true integration error remains unknown.
+
+\paragraph{Correction budget and placement.}
+The budget sweep tested 0, 10, 15, 20, 25, 30, 40, and 49 corrections. Going from 25 to 30 added 3.17 s per draw for a 0.013-percentage-point decrease in default Trend error. At 25 corrections, central and crossover-only placement shared 23 and 24 intervals with the angular rule and gave similar fidelity. The log-noise-only, uniform, and random policies gave higher mean Trend errors.
+
+\paragraph{Matched-call grids.}
+Each 38-step Full Heun grid uses 75 calls per batch. The uniform grid was fastest among these and Selective 50 at 26.96 s per draw. The nonuniform $q=0.5$ grid had lower Shape and all-pair Trend errors than Selective 50 (0.8395\% and 1.5482\% versus 0.9499\% and 1.6421\%). Selective 50 gave lower default Trend error (1.5114\% versus 1.5880\%) and retained 50 categorical update opportunities versus 38.
+
+\paragraph{Exact and midpoint scores.}
+The exact and midpoint formulas ranked all 49 eligible intervals identically on the saved schedules. Both selected indices 11--35. The maximum relative score difference was 1.29\%.
