@@ -145,7 +145,7 @@ with the right kind of noise for each column type, and learns how fast each colu
 \begin{frame}{Selective Heun Correction on Adult}
   \begin{itemize}
     \item Full Heun 50 runs a joint denoiser at every step and makes a second call for numerical correction at each of the 49 nonterminal steps.
-    \item We added a gate in \texttt{UnifiedCtimeDiffusion.sample} and a ranking policy in \texttt{extensions/fast\_sampler.py}. The gate enables Heun on 25 intervals and keeps the Euler prediction elsewhere.
+    \item The policy in \texttt{extensions/sampling\_time/fast\_sampler.py} ranks eligible intervals. The sampler enables Heun on 25 of them and keeps the Euler prediction elsewhere.
     \item Each step still runs the categorical transition. The sampler reuses the learned schedules and the epoch-8000 checkpoint. Changes to the numerical state can change later categorical draws.
   \end{itemize}
   \medskip

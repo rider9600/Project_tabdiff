@@ -13,7 +13,7 @@
 | Location | Contents |
 | --- | --- |
 | [baseline_tabdiff/](../baseline_tabdiff/) | Vendored TabDiff implementation with team patches, including the numerical corrector gate. [Training provenance and patch list](training-provenance.md) |
-| [extensions/](../extensions/) | Angular ranking policy for selecting numerical Heun correction steps. |
+| [extensions/sampling_time/](../extensions/sampling_time/) | Angular ranking policy for selecting numerical Heun correction steps. |
 | [experiments/](../experiments/) | Adult evaluation, sampler benchmark, plotting scripts, cloud notebooks, and training workflow. This folder also contains the [T-Drive cardinality analyzer](../experiments/analyze_tdrive_cardinality.py). |
 | [results/adult/](../results/adult/) | Archived epoch-8,000 reproduction in [reproduction/](../results/adult/reproduction/), base CPU campaign in [cpu/](../results/adult/cpu/), and base GPU campaign in [gpu/](../results/adult/gpu/). |
 | [time_constrained_experimetns/](../time_constrained_experimetns/) | Supplementary Adult experiment scripts, notebook, setup and smoke records, and [full-size GPU analysis](../time_constrained_experimetns/results.md). The [published folder](../time_constrained_experimetns/published/) contains the result tables and figures from the completed campaign. |
@@ -23,7 +23,8 @@
 
 | Location | Contents |
 | --- | --- |
-| [src/roadtx/](../src/roadtx/) | Road transaction construction, graph-aware remasking, baselines, and evaluation. |
+| [extensions/tdrive/](../extensions/tdrive/) | Graph-aware remasking and its random control. |
+| [src/roadtx/](../src/roadtx/) | Road transaction construction, baselines, and evaluation. |
 | [scripts/](../scripts/) and [ada/](../ada/) | Data preparation, model and evaluation commands, and Ada cluster job scripts. |
 | [external/DiffTraj/](../external/DiffTraj/) | Vendored DiffTraj baseline. |
 | [tests/](../tests/) | Road transaction, graph sampler, and evaluation tests. |

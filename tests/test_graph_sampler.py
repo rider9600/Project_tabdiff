@@ -6,13 +6,14 @@ from pathlib import Path
 
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 try:
     import torch
-    from roadtx.graph_sampler import _Graph, violations
 except ImportError:  # the laptop's data-prep env has no torch
     torch = None
+else:
+    from extensions.tdrive.graph_sampler import _Graph, violations
 
 # Segments: e0 1->2, e1 2->3, e2 3->4, e3 2->5. Classes: 0 = off, 1 = on, 2 = mask.
 EDGES = pd.DataFrame({"column": ["e0", "e1", "e2", "e3"], "u": [1, 2, 3, 2], "v": [2, 3, 4, 5]})

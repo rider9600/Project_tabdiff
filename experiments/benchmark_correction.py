@@ -29,7 +29,7 @@ BASELINE = ROOT / "baseline_tabdiff"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(BASELINE))
 
-from extensions.fast_sampler import crossover_correction_steps
+from extensions.sampling_time.fast_sampler import crossover_correction_steps
 from tabdiff.metrics import reorder
 from tabdiff.models.unified_ctime_diffusion import UnifiedCtimeDiffusion
 from tabdiff.modules.main_modules import Model, UniModMLP

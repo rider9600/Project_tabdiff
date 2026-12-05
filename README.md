@@ -22,7 +22,7 @@ Adult combines numerical fields, categorical attributes, and an income label. We
 
 ### Extension 1: Where to spend the Heun corrections
 
-Full Heun on a 50-step grid calls the joint denoiser once per step and once more at each of the 49 nonterminal steps. The second call refines the numerical update. We rank intervals by how much the learned schedules change the balance between signal and noise, then apply the second call at the top 25 intervals. The other intervals use the Euler predictor. The categorical transition still runs at every step, and later draws can change when numerical states change. [Ranking policy](extensions/fast_sampler.py) · [Sampler integration](baseline_tabdiff/tabdiff/models/unified_ctime_diffusion.py)
+Full Heun on a 50-step grid calls the joint denoiser once per step and once more at each of the 49 nonterminal steps. The second call refines the numerical update. We rank intervals by how much the learned schedules change the balance between signal and noise, then apply the second call at the top 25 intervals. The other intervals use the Euler predictor. The categorical transition still runs at every step, and later draws can change when numerical states change. [Ranking policy](extensions/sampling_time/fast_sampler.py) · [Sampler integration](baseline_tabdiff/tabdiff/models/unified_ctime_diffusion.py)
 
 ### How we ran it
 
@@ -44,7 +44,7 @@ We map-matched Beijing taxi GPS points to a directed road graph, then encoded ea
 
 ### Extension 2: Let the road graph guide remasking
 
-The sampler flags decided segment indicators at branches, disconnected endpoints, or possible gaps. It returns flagged indicators to the mask state with a configurable probability so that the categorical denoiser can revisit them. We compared this rule with default sampling and random remasking at the same reported strength. The measured remasking rates differed, and the graph-aware sampler generated shorter sets. Raw validity at the observed lengths is the measured gain. Validity at equal segment counts remains open. [Graph sampler](src/roadtx/graph_sampler.py) · [T-Drive report source](docs/report/main.tex)
+The sampler flags decided segment indicators at branches, disconnected endpoints, or possible gaps. It returns flagged indicators to the mask state with a configurable probability so that the categorical denoiser can revisit them. We compared this rule with default sampling and random remasking at the same reported strength. The measured remasking rates differed, and the graph-aware sampler generated shorter sets. Raw validity at the observed lengths is the measured gain. Validity at equal segment counts remains open. [Graph sampler](extensions/tdrive/graph_sampler.py) · [T-Drive report source](docs/report/main.tex)
 
 ### How we ran it
 
@@ -66,7 +66,8 @@ T-Drive sharing is limited to evaluation summaries, figures, and analysis code. 
 | Path | Contents |
 | --- | --- |
 | [report/](report/) and [combined presentation](combined_presenta.pdf) | Final submission report, slides, and editable LaTeX sources. |
-| [baseline_tabdiff/](baseline_tabdiff/), [extensions/](extensions/), [experiments/](experiments/) | Vendored TabDiff, the Adult sampler extension, evaluation scripts, and notebooks. |
+| [extensions/](extensions/) | Implementations for [sampling-time reduction](extensions/sampling_time/) and [T-Drive graph-aware remasking](extensions/tdrive/). |
+| [baseline_tabdiff/](baseline_tabdiff/) and [experiments/](experiments/) | Vendored TabDiff, Adult benchmark and evaluation scripts, and notebooks. |
 | [src/roadtx/](src/roadtx/), [scripts/](scripts/), [ada/](ada/), [tests/](tests/) | T-Drive implementation, preparation and cluster workflows, and tests. |
 | [requirements/](requirements/) and [external/](external/) | Adult and T-Drive environments and the vendored DiffTraj comparison. |
 | [results/](results/) and [supplementary experiments](time_constrained_experimetns/) | Reproduction, sampler benchmarks, T-Drive aggregate results, and five supplementary studies. |

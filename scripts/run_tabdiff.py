@@ -4,7 +4,7 @@
         -- --dataname <name> --mode train --no_wandb ...
 
 Everything after "--" is passed to baseline_tabdiff/main.py unchanged. With --graph-edges, TabDiff's
-sampler is patched in memory (src/roadtx/graph_sampler.py) before main.py starts; baseline_tabdiff/ is
+sampler is patched in memory (extensions/tdrive/graph_sampler.py) before main.py starts; baseline_tabdiff/ is
 not edited. After the run, the share of re-masking calls with flagged segments is printed.
 """
 
@@ -38,8 +38,8 @@ def main() -> None:
     train_mode = "test" not in passthrough[passthrough.index("--mode") + 1:passthrough.index("--mode") + 2] \
         if "--mode" in passthrough else True
 
+    sys.path.insert(0, str(ROOT))
     sys.path.insert(0, str(TABDIFF))
-    sys.path.insert(0, str(ROOT / "src"))
     if True:
         # TabDiff's lambda transforms can't be sent to DataLoader worker processes unless they are
         # forked: Windows spawns, and Python 3.14 on Linux (Ada) defaults to forkserver. The table is
@@ -105,7 +105,7 @@ def main() -> None:
     if a.graph_edges:
         import pandas as pd
         import tabdiff.models.unified_ctime_diffusion as ucd
-        from roadtx import graph_sampler
+        from extensions.tdrive import graph_sampler
 
         edges = pd.read_csv(Path(a.graph_edges).resolve())
         graph_sampler.install(ucd.UnifiedCtimeDiffusion, edges, a.graph_strength, a.remask_mode)
