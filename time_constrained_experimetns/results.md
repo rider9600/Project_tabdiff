@@ -125,7 +125,7 @@ The CPU microbenchmark measured about **15.8 μs** for the midpoint formula and 
 
 ## Reproduction and evidence
 
-Import [the supplementary Kaggle notebook](TabDiff_Supplementary_Kaggle_GPU.ipynb), attach the existing private Adult offline dataset, select Tesla T4 with Internet off, and run all cells. The run produces the archive tabdiff-supplementary-outputs.zip. The [aggregate tables](published/results/aggregate/), [per-seed master comparison](published/results/aggregate/master_comparison.csv), and [plots](published/plots/) are available in this repository.
+Import [the supplementary Kaggle notebook](TabDiff_Supplementary_Kaggle_GPU.ipynb), attach the existing private Adult offline dataset, select Tesla T4 with Internet off, and run all cells. Download the [full experiment archive](https://github.com/rider9600/Project_tabdiff/releases/download/course-submission/tabdiff-supplementary-outputs.zip) (427 MB), including per-run records and numerical sampler traces. The [aggregate tables](published/results/aggregate/), [per-seed master comparison](published/results/aggregate/master_comparison.csv), and [plots](published/plots/) are available in this repository.
 
 | Path inside the ZIP | Contents |
 |---|---|

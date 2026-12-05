@@ -10,7 +10,7 @@ TabDiff generates tables with both numerical and categorical columns. We reprodu
 | Adult reproduction and selective Heun correction | [Adult slides](final.pdf), [reproduction results](results/adult/reproduction/), [CPU and GPU benchmarks](results/adult/), [supplementary experiments](time_constrained_experimetns/results.md), [sampler implementation](extensions/fast_sampler.py), and [reproduction guide](docs/reproduce-adult.md) |
 | T-Drive road transactions and graph-aware sampling | [Abhay's slides](abhay_presentation.pdf), [T-Drive report](docs/report/main.tex), [PowerPoint slides](docs/presentations/Final_Presentation.pptx), [road transaction code](src/roadtx/), and [evaluation](docs/results_tdrive.md) |
 
-The supplementary Adult experiments include [aggregate tables](time_constrained_experimetns/published/results/aggregate/) and [plots](time_constrained_experimetns/published/plots/).
+The supplementary Adult experiments include [aggregate tables](time_constrained_experimetns/published/results/aggregate/) and [plots](time_constrained_experimetns/published/plots/). The [full supplementary ZIP](https://github.com/rider9600/Project_tabdiff/releases/download/course-submission/tabdiff-supplementary-outputs.zip) contains the per-run records and numerical sampler traces (427 MB).
 
 ## Research contributions
 
