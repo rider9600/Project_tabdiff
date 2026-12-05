@@ -1,0 +1,267 @@
+Understood. We should analyze the results objectively rather than try to justify our existing formula or the choice of 25 corrections.
+
+Our research objective is **reducing TabDiff sampling time while maintaining synthetic data quality**, regardless of which method achieves it.
+
+After examining all five experiments, here is my assessment.
+
+# **1. What actually worked?**
+
+There are three separate findings:
+
+- Selective Heun correction is effective for accelerating TabDiff.
+- Correction placement matters significantly.
+- Changing the sampling grid is also an effective acceleration strategy and can produce better results on several metrics.
+
+Our angular formula is one possible solution, not necessarily the best solution.
+
+# **2. Is our angular formula genuinely useful?**
+
+The correction-magnitude experiment produced the following results:
+
+Central selection
+
+**96.11%**
+
+
+
+Our angular selection
+
+**90.64%**
+
+
+
+Random selection
+
+**65.05%**
+
+
+
+Uniform selection
+
+**49.82%**
+
+
+
+Fraction of observed squared Heun correction displacement captured by 25 selected intervals.
+
+results.md
+
+Central selection actually identifies more intervals with large numerical corrections than our mathematical formula.
+
+However, final generation quality tells a slightly different story.
+
+| Method         | Shape error ↓ | Default Trend ↓ | All-pair Trend ↓ |
+| -------------- | ------------- | --------------- | ---------------- |
+| Angular        | **0.9499**    | **1.5114**      | **1.6421**       |
+| Crossover only | 0.9540        | 1.5145          | 1.6480           |
+| Central        | 0.9577        | 1.5254          | 1.6563           |
+| Random         | 1.1037        | 1.6580          | 1.8816           |
+| Uniform        | 1.1002        | 1.6823          | 1.8750           |
+
+results.md
+
+### **My reasoning**
+
+The important discovery is not necessarily that our formula is superior.
+
+It is that **numerical corrections are more useful in certain regions of the sampling trajectory than others.**
+
+Our formula identifies such a region automatically using the learned noise schedules. Central selection happens to identify almost the same region on Adult.
+
+The Spearman correlation of 0.7722 supports angular variation as a useful indicator, but it does not establish that angular variation is the best indicator.
+
+# **3. Forget the choice of 25. What does the budget experiment tell us?**
+
+1.35%1.5%1.65%1.8%1.95%2024283236
+
+Ideally, we want points towards the bottom-left: lower sampling time and lower error.
+
+| Corrections | Runtime | Trend error | Time saved vs baseline |
+| ----------- | ------- | ----------- | ---------------------- |
+| 0           | 22.56 s | 1.9068%     | 36.7%                  |
+| 10          | 25.87 s | 1.6941%     | 27.4%                  |
+| 15          | 27.45 s | 1.6353%     | 23.0%                  |
+| 20          | 29.00 s | 1.5595%     | 18.6%                  |
+| 25          | 28.94 s | 1.5114%     | 18.8%                  |
+| 30          | 32.11 s | 1.4988%     | 9.9%                   |
+| 40          | 35.25 s | 1.4927%     | 1.1%                   |
+| 49          | 35.63 s | 1.4931%     | Baseline               |
+
+results.md
+
+There is no single correct budget.
+
+If speed is the priority, 10 or 15 corrections are reasonable. If preserving original fidelity is more important, 25 or 30 corrections are reasonable.
+
+The budget should depend on the required quality and computational constraints. The reported near-identical times for 20 and 25 corrections may partly reflect GPU-session differences.
+
+# **4. The most interesting finding: Grid optimization**
+
+This experiment deserves more attention.
+
+Consider the four major methods:
+
+| Metric              | Original Heun 50 | Our method | Uniform Heun 38 | Nonuniform Heun 38 |
+| ------------------- | ---------------- | ---------- | --------------- | ------------------ |
+| NFE                 | 99               | 75         | 75              | 75                 |
+| Runtime ↓           | 35.63 s          | 28.94 s    | **26.96 s**     | 28.42 s            |
+| Shape error ↓       | 0.9460           | 0.9499     | 0.9183          | **0.8395**         |
+| Default Trend ↓     | **1.4931**       | 1.5114     | 1.5863          | 1.5880             |
+| All-pair Trend ↓    | 1.6283           | 1.6421     | 1.5887          | **1.5482**         |
+| AUROC ↑             | 0.91322          | 0.91351    | **0.91409**     | 0.91404            |
+| Categorical updates | 50               | 50         | 38              | 38                 |
+
+The nonuniform configuration uses \\(q=0.5\\).&#x20;
+
+results.md
+
+
+
+## **Percentage improvements over original TabDiff**
+
+**Sampling time**
+
+Selective Heun
+
++18.76%
+
+Nonuniform Heun
+
++20.24%
+
+**Shape error**
+
+Selective Heun
+
+-0.41%
+
+Nonuniform Heun
+
++11.26%
+
+**Default Trend error**
+
+Selective Heun
+
+-1.23%
+
+Nonuniform Heun
+
+-6.36%
+
+**All-pair Trend error**
+
+Selective Heun
+
+-0.85%
+
+Nonuniform Heun
+
++4.92%
+
+Positive percentages indicate improvement. Negative percentages indicate deterioration relative to Full Heun 50.
+
+The nonuniform grid actually improves Shape and all-pair Trend compared with the original full 50-step sampler while reducing computation.
+
+That is a significant result in its own right.
+
+# **5. Why does changing the grid work?**
+
+There are fundamentally two ways to optimize a numerical solver.
+
+**Approach A — Change solver order**
+
+Same number of intervals, different computational effort per interval.
+
+Our selective Heun method.
+
+**Approach B — Change grid placement**
+
+Redistribute sampling points and use higher-order integration at eligible intervals.
+
+EDM-inspired grid optimization.
+
+Conceptual illustrations of the two independent optimization strategies.
+
+Both approaches allocate computational resources differently.
+
+Our method changes **how accurately each interval is integrated**.
+
+The alternative method changes **where the integration intervals are placed**.
+
+There is no fundamental reason why our method must outperform the alternative.
+
+# **6. What about our midpoint formula?**
+
+Both the exact angular formula and the approximate formula selected precisely the same intervals.
+
+| Property                | Midpoint formula | Exact formula |
+| ----------------------- | ---------------- | ------------- |
+| Selected intervals      | 11–35            | 11–35         |
+| Ranking agreement       | 100%             | 100%          |
+| CPU formula computation | 15.8 μs          | 64.2 μs       |
+
+results.md
+
+Both are extremely inexpensive.
+
+If we were designing the method again from scratch, I would seriously consider using the exact angular difference:
+
+\\[ S_i^{\mathrm{exact}}= \sqrt{\frac1{D_n}\sum_j (\phi\_{ij}-\phi\_{i-1,j})^2}. \\]
+
+It is simpler to explain, requires no approximation and produces identical correction placement on this checkpoint.
+
+The midpoint derivation is still valuable because it explains mathematically why crossover sensitivity matters. But the approximation itself is not essential to obtaining acceleration.
+
+# **7. Which method should we actually use?**
+
+| Objective                                         | Best observed option                 |
+| ------------------------------------------------- | ------------------------------------ |
+| Minimum sampling time among tested 75-NFE methods | Uniform Full Heun 38                 |
+| Best Shape fidelity                               | Nonuniform Full Heun 38, \\(q=0.5\\) |
+| Best all-pair Trend fidelity                      | Nonuniform Full Heun 38, \\(q=0.5\\) |
+| Best default Trend at 75 NFE                      | Angular Selective Heun 50            |
+| Preserve all 50 categorical transitions           | Selective correction                 |
+| Simpler fixed-grid heuristic                      | Central selection                    |
+
+Our method remains useful, but different methods are preferable for different objectives.
+
+# **8. A potentially better research direction**
+
+Instead of treating our method and grid optimization as competing approaches, we could combine them.
+
+Original trained TabDiff checkpoint
+
+**Optimize sampling grid placement**
+
+Choose appropriate sampling points
+
+**Optimize numerical solver order**
+
+Selectively apply Euler and Heun
+
+Joint grid and correction optimization
+
+Potential future extension — not experimentally tested.
+
+This could provide better results than optimizing either component independently, although that needs experimental verification.
+
+# **9. My final assessment of our research**
+
+The contribution is broader than just introducing a formula and selecting 25 corrections.
+
+We have experimentally investigated:
+
+- Where numerical corrections are important.
+- How many corrections are worth performing.
+- How correction placement influences synthetic data quality.
+- How solver-order optimization compares with grid optimization.
+- Whether computational cost can be reduced without retraining.
+
+**The most scientifically interesting conclusion is that TabDiff does not need to allocate numerical integration effort uniformly throughout its sampling trajectory.**
+
+Our angular heuristic demonstrates one inexpensive way of allocating that effort. The supplementary experiments reveal other useful strategies as well.
+
+We should present our extension as an investigation into **efficient numerical sampling strategies for mixed-type diffusion models**, rather than trying to prove that our particular formula must always win.
+
+These conclusions are based on the supplied Adult experiment report. Generalization to other datasets and the performance of a combined grid-and-correction strategy remain untested.

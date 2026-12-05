@@ -1,0 +1,675 @@
+# TabDiff: Time-Constrained Experimental Validation of Selective Heun Correction
+
+## 1. Project context
+
+Repository: https://github.com/rider9600/Project_tabdiff
+
+Working branch: `submission-ready`
+
+We have already implemented and evaluated a schedule-aware selective numerical correction strategy for TabDiff.
+
+Our existing method preserves the original 50-step sampling grid and performs Heun correction at only 25 of the 49 eligible intervals.
+
+The original sampler uses:
+
+- 50 predictor evaluations.
+- 49 corrector evaluations.
+- 99 total neural function evaluations (NFE).
+
+Our proposed sampler uses:
+
+- 50 predictor evaluations.
+- 25 corrector evaluations.
+- 75 total NFE.
+- All 50 categorical sampling opportunities are retained.
+
+Our existing GPU experiments on the Adult dataset demonstrate approximately 18.8% sampling-time reduction compared with Full Heun 50.
+
+However, we need additional experiments to strengthen the mathematical motivation, justify the correction budget and evaluate alternative sampling strategies.
+
+These experiments are supplementary validation for our academic presentation.
+
+## 2. Strict repository protection requirements
+
+**Do not disturb the existing repository structure, implementation, report, checkpoints or experimental results.**
+
+Create a new root-level folder with the following exact name:
+
+`time_constrained_experimetns/`
+
+All new scripts, experimental configurations, temporary implementation extensions, logs, results, plots and analysis must remain inside this folder.
+
+Suggested structure:
+
+```
+time_constrained_experimetns/
+    README.md
+    configs/
+    scripts/
+    sampler_extensions/
+    logs/
+    results/
+        raw/
+        aggregate/
+    plots/
+    analysis/
+    EXPERIMENT_REPORT.md
+```
+
+Requirements:
+
+- Do not modify existing source files.
+- Do not overwrite existing experimental results.
+- Do not modify existing checkpoints.
+- Do not retrain TabDiff.
+- Do not modify the original report or presentation.
+- Reuse the existing trained Adult checkpoint in read-only mode.
+- Reuse existing project utilities through imports wherever possible.
+- If sampler instrumentation requires modifications, create an isolated implementation or wrapper inside the new folder.
+- Ensure existing training and sampling commands continue to work unchanged.
+- Do not automatically commit, push, merge or alter existing branches.
+- Record the initial and final Git status to verify that the existing project remains untouched.
+- Do not discard any pre-existing user changes.
+- Keep generated synthetic datasets, temporary caches and new experiment outputs inside the new folder.
+
+## 3. Understand the existing implementation first
+
+Before executing experiments, inspect:
+
+- `README.md`
+- `extensions/fast_sampler.py`
+- `report/correction_experiment.tex`
+- Existing numerical noise schedule implementations.
+- Existing EDM preconditioning implementation.
+- `UnifiedCtimeDiffusion.sample`
+- Existing GPU and CPU experiment runners.
+- Existing evaluation metric implementations.
+- Existing Adult checkpoint configuration.
+- Existing raw and aggregated experimental results.
+
+Determine the actual checkpoint path, feature dimensions, learned schedule parameters, sampling seeds, batch size, number of generated rows and metric definitions.
+
+Do not assume these details if they can be recovered from the existing implementation.
+
+The existing GPU benchmark reportedly uses 32,561 generated rows, three sampling seeds and 16 sampling batches. Verify these settings against the repository.
+
+Reuse the exact existing seeds for fair comparisons.
+
+## 4. Mathematical background
+
+Our proposed method starts from EDM input preconditioning:
+
+\[
+\hat{x}=
+\frac{x_0+\sigma\epsilon}
+{\sqrt{\sigma_d^2+\sigma^2}}.
+\]
+
+Define:
+
+\[
+\phi=\arctan(\sigma/\sigma_d),
+\qquad
+u=\log(\sigma/\sigma_d).
+\]
+
+The angular sensitivity is:
+
+\[
+\frac{d\phi}{du}
+=
+\frac{1}{2\cosh(u)}.
+\]
+
+For each eligible interval \(i\) and numerical feature \(j\), define:
+
+\[
+\Delta u_{ij}=u_{ij}-u_{i-1,j}
+\]
+
+and
+
+\[
+\bar{u}_{ij}=
+\frac{u_{ij}+u_{i-1,j}}{2}.
+\]
+
+The existing score is:
+
+\[
+S_i=
+\sqrt{
+\frac{1}{D_n}
+\sum_{j=1}^{D_n}
+\left[
+\Delta u_{ij}
+\operatorname{sech}(\bar{u}_{ij})
+\right]^2
+}.
+\]
+
+The existing algorithm selects the top 25 eligible intervals according to this score.
+
+Important scientific limitation:
+
+This score approximates signal–noise angular variation. It does not directly measure Euler truncation error, and there is no established theorem proving that the selected intervals are optimal for Heun correction.
+
+The purpose of the following experiments is to investigate that relationship empirically.
+
+# 5. Experiment 1 — Angular score versus observed Heun correction magnitude
+
+Priority: P0 — Highest
+
+## Research question
+
+Does our angular scoring heuristic correlate with the actual numerical changes introduced by Heun correction?
+
+This experiment is essential because our existing mathematical derivation does not establish a direct relationship between angular variation and numerical integration error.
+
+## Implementation
+
+Instrument an isolated copy or wrapper of the existing Full Heun 50 sampler.
+
+At every nonterminal sampling interval, record:
+
+- Sampling interval index.
+- Diffusion time.
+- Feature-wise noise levels.
+- Our angular score.
+- Euler predictor state.
+- Heun-corrected state.
+- First numerical derivative.
+- Second numerical derivative.
+
+Calculate the numerical correction magnitude:
+
+\[
+E_i=
+\sqrt{
+\frac{1}{BD_n}
+\sum_{r=1}^{B}
+\sum_{j=1}^{D_n}
+\left(
+x^{Heun}_{irj}
+-
+x^{Euler}_{irj}
+\right)^2
+}.
+\]
+
+Here \(B\) denotes the number of sampled rows contributing to the measurement.
+
+Ensure both states are calculated from the same starting sample, stochastic perturbation and categorical context.
+
+Aggregate squared differences across all sampling batches before taking the final square root.
+
+Use the existing three sampling seeds.
+
+## Required analysis
+
+Calculate:
+
+- Pearson correlation.
+- Spearman rank correlation.
+- Kendall rank correlation, if useful.
+- Top-25 overlap between the angular ranking and correction magnitude ranking.
+- Fraction of total squared correction magnitude captured by our selected intervals.
+- Corresponding results for central, uniform and random selection.
+
+Optionally report feature-wise correction magnitudes and normalized correction magnitudes as additional diagnostics, with clearly documented definitions.
+
+## Required plots
+
+1. Angular score versus sampling interval.
+2. Observed Heun correction magnitude versus sampling interval.
+3. Both curves normalized for visual comparison.
+4. Scatter plot of angular score versus correction magnitude.
+5. Selected intervals highlighted on the correction magnitude curve.
+
+## Scientific interpretation
+
+A strong positive correlation supports the heuristic's motivation.
+
+A weak or negative correlation must be reported honestly.
+
+Do not describe the Euler–Heun difference as the exact integration error. It is an observed correction magnitude and a numerical error indicator.
+
+# 6. Experiment 2 — Correction budget ablation
+
+Priority: P0 — Highest
+
+## Research question
+
+Why did we choose 25 corrections? Is this a reasonable quality–efficiency trade-off?
+
+## Configurations
+
+Preserve the original 50-step grid and learned feature-wise schedules.
+
+Evaluate the following correction budgets:
+
+| Budget | Expected NFE |
+|---:|---:|
+| 0 | 50 |
+| 10 | 60 |
+| 15 | 65 |
+| 20 | 70 |
+| 25 | 75 |
+| 30 | 80 |
+| 40 | 90 |
+| 49 | 99 |
+
+Reuse the existing results for budgets 0, 25 and 49 if their experimental settings are identical.
+
+The five new budgets are 10, 15, 20, 30 and 40.
+
+For every budget, use our existing angular ranking and retain the highest-scoring intervals.
+
+Run all existing sampling seeds.
+
+## Required metrics
+
+- Actual sampling runtime.
+- Actual NFE.
+- Shape error.
+- Default Trend error.
+- All-pair Trend error.
+- Downstream AUROC.
+- Any additional fidelity metrics already supported by the existing evaluation pipeline, provided they do not substantially increase runtime.
+
+## Required plots
+
+1. Correction budget versus runtime.
+2. Correction budget versus Shape error.
+3. Correction budget versus Trend error.
+4. Correction budget versus AUROC.
+5. Runtime versus quality trade-off.
+6. NFE versus quality trade-off.
+
+Highlight the existing 25-correction configuration.
+
+Determine whether 25 represents a reasonable empirical trade-off. Do not claim it is optimal unless the results support that claim within the tested configurations.
+
+# 7. Experiment 3 — Correction placement and scoring function ablation
+
+Priority: P1 — High
+
+## Research question
+
+Does our mathematical scoring function provide meaningful advantages over simpler correction placement strategies?
+
+Fix:
+
+- Sampling steps = 50.
+- Correction budget = 25.
+- Expected NFE = 75.
+- Original learned feature-wise schedules.
+- Identical checkpoint and sampling seeds.
+
+Compare:
+
+1. Our proposed angular score.
+2. Central 25 corrections.
+3. Uniformly spaced 25 corrections.
+4. Random 25 corrections.
+5. First 25 eligible intervals in reverse sampling order.
+6. Last 25 eligible intervals in reverse sampling order.
+7. Largest absolute log-noise changes.
+8. Crossover proximity alone.
+
+Reuse existing matching results to avoid unnecessary computation.
+
+For random correction selection, record the selection seed separately from the sampling seed.
+
+Clearly document the distinction between ascending schedule indices and reverse sampling order.
+
+## Alternative score A — Log-noise change only
+
+\[
+S_i^{log}=
+\sqrt{
+\frac{1}{D_n}
+\sum_j(\Delta u_{ij})^2
+}.
+\]
+
+This removes crossover weighting.
+
+## Alternative score B — Crossover proximity only
+
+\[
+S_i^{cross}=
+\sqrt{
+\frac{1}{D_n}
+\sum_j
+\operatorname{sech}^2(\bar u_{ij})
+}.
+\]
+
+This removes interval-width weighting.
+
+These alternatives help determine whether both components of our original score contribute useful information.
+
+## Required outputs
+
+- Correction indices selected by every policy.
+- Pairwise overlap between selected intervals.
+- Runtime and fidelity metrics.
+- Mean and standard deviation across sampling seeds.
+- Paired per-seed differences against our method.
+- Visual representation of correction placement.
+- Comparison of all policies under equal NFE.
+
+Do not assume our policy will outperform the alternatives.
+
+Our existing central baseline has substantial overlap with our selected intervals, so investigate whether the angular criterion provides meaningful additional value.
+
+# 8. Experiment 4 — EDM-inspired sampling grid comparison
+
+Priority: P2 — Medium
+
+## Research question
+
+Is selective Heun correction preferable to redistributing sampling points while using Full Heun?
+
+The EDM framework improves sampling through nonlinear noise-level discretization and second-order numerical integration.
+
+Our method instead preserves the sampling grid and changes correction placement.
+
+We want to compare these approaches fairly on TabDiff.
+
+## Important constraint
+
+The existing TabDiff checkpoint was trained with learned feature-wise noise schedule parameters.
+
+Do not replace all learned parameters with a common fixed rho as the main comparison, because that changes the checkpoint's trained noise-conditioning relationship.
+
+Instead, preserve the learned schedules and experiment with the placement of shared inference time points.
+
+For example, define a nonuniform time grid:
+
+\[
+t_i=
+\left(1-\frac{i}{N-1}\right)^q,
+\quad i=0,\ldots,N-1.
+\]
+
+Evaluate the existing learned feature-wise schedules at these time points.
+
+Suggested grid exponents:
+
+- \(q=0.5\)
+- \(q=0.75\)
+- \(q=1\)
+- \(q=1.5\)
+- \(q=2\)
+
+Here \(q\) is an inference-grid exponent, not the learned feature-wise noise schedule parameter rho.
+
+The \(q=1\) case is the existing uniform-time grid.
+
+## Fair comparison
+
+| Method | Steps | Corrections | NFE |
+|---|---:|---:|---:|
+| Original Full Heun | 50 | 49 | 99 |
+| Reduced-step Full Heun | 38 | 37 | 75 |
+| Nonuniform-grid Full Heun | 38 | 37 | 75 |
+| Our selective correction | 50 | 25 | 75 |
+
+All nonuniform-grid configurations must use 38 sampling steps and Full Heun.
+
+Correctly update both numerical and categorical schedules using the new time points. Verify stochastic perturbation logic and terminal handling.
+
+This is an EDM-inspired grid-placement experiment, not an exact reproduction of the original image-generation EDM sampler.
+
+## Required outputs
+
+- Time-grid visualization.
+- Feature-wise noise-grid visualization.
+- Runtime.
+- Fidelity metrics.
+- NFE.
+- Number of categorical transitions.
+- Equal-NFE comparison against our method.
+
+Report which approach provides the best observed trade-off and which metrics favor each method.
+
+If this experiment requires substantial sampler changes or introduces instability, defer it until the higher-priority experiments are complete.
+
+# 9. Experiment 5 — Exact angular score versus midpoint approximation
+
+Priority: P1 — High
+
+## Research question
+
+Why do we use a midpoint approximation when exact angular differences can be calculated cheaply?
+
+Our existing score approximates twice the RMS angular variation.
+
+Define the exact angular score:
+
+\[
+S_i^{exact}
+=
+2\sqrt{
+\frac{1}{D_n}
+\sum_{j=1}^{D_n}
+\left[
+\arctan\left(\frac{\sigma_{ij}}{\sigma_d}\right)
+-
+\arctan\left(\frac{\sigma_{i-1,j}}{\sigma_d}\right)
+\right]^2
+}.
+\]
+
+The factor of 2 ensures that the exact and approximate scores are compared on the same scale. It does not affect ranking.
+
+The existing midpoint approximation has the feature-wise error bound:
+
+\[
+\left|
+\Delta\phi-
+\Delta u\,\phi'(\bar u)
+\right|
+\leq
+\frac{|\Delta u|^3}{48}.
+\]
+
+## Required analysis
+
+Compare:
+
+- Exact angular score.
+- Existing approximate angular score.
+- Absolute approximation error.
+- Relative approximation error where numerically meaningful.
+- Theoretical midpoint error bound.
+- Rank correlation.
+- Top-25 selected interval overlap.
+- Score computation runtime.
+
+First perform this analysis using only the learned schedules, without generating synthetic data.
+
+This should be computationally inexpensive.
+
+If the exact and approximate scores select identical correction intervals, report that fact and avoid redundant GPU experiments.
+
+If they select different intervals, run both strategies across all existing sampling seeds and compare the results.
+
+Do not claim that the approximation is necessary for computational efficiency unless measurement supports it.
+
+# 10. Experimental fairness requirements
+
+All applicable experiments must use:
+
+- The same Adult checkpoint.
+- The same preprocessing.
+- The same generated sample count.
+- The same batch size.
+- The same sampling seeds.
+- The same GPU.
+- The same model precision.
+- The same existing metric implementations.
+- The same stochastic sampler settings, except for the specific intervention being tested.
+
+Set and record Python, NumPy and PyTorch seeds according to the existing reproducibility procedure.
+
+Understand that different sampling policies can consume random numbers differently, so matching seeds alone does not guarantee identical stochastic trajectories.
+
+Use GPU synchronization when measuring runtime.
+
+Separate:
+
+- Checkpoint loading time.
+- Score computation time.
+- Sampling time.
+- Metric evaluation time.
+- Total wall-clock time.
+
+Perform a warm-up where appropriate.
+
+Avoid comparing sampling-only runtime against total evaluation runtime.
+
+Record actual measured NFE rather than reporting only theoretical NFE.
+
+Distinguish NFE per sampling batch from the total number of network calls across all batches.
+
+For aggregate results, report mean, standard deviation and individual seed values. With only three sampling seeds, avoid claims of strong statistical significance.
+
+# 11. GPU execution strategy
+
+GPU availability and remaining preparation time are constrained.
+
+Therefore:
+
+1. Verify the environment, checkpoint and baseline configuration.
+2. Perform a small smoke test.
+3. Execute Experiment 5's schedule-only diagnostics.
+4. Execute Experiment 1 across all existing seeds.
+5. Execute Experiment 2.
+6. Execute missing configurations in Experiment 3.
+7. Execute any necessary GPU comparisons for Experiment 5.
+8. Execute Experiment 4 if resources remain.
+
+Reuse previously generated results only after verifying configuration compatibility.
+
+For each run, immediately save its configuration, seed, runtime, NFE, metrics and status.
+
+Make the experiment runner resumable so that interrupted experiments can continue without rerunning completed configurations.
+
+If possible, provide command-line options to choose experiments, seeds, correction budgets and sample counts.
+
+Avoid unnecessary GPU concurrency that could cause out-of-memory errors or invalidate runtime comparisons.
+
+Do not spend excessive time refactoring the existing project.
+
+# 12. Expected result files
+
+Produce the following files inside the new folder:
+
+```
+results/aggregate/
+    correction_magnitude_summary.csv
+    budget_ablation_summary.csv
+    placement_ablation_summary.csv
+    grid_comparison_summary.csv
+    exact_vs_approximate_summary.csv
+    master_comparison.csv
+```
+
+Store individual seed results in `results/raw/`.
+
+Each experimental result should contain, where applicable:
+
+- Experiment name.
+- Method.
+- Sampling seed.
+- Selection seed.
+- Number of sampling steps.
+- Correction budget.
+- Selected interval indices.
+- Actual NFE.
+- Sampling runtime.
+- Score computation runtime.
+- Shape error.
+- Default Trend error.
+- All-pair Trend error.
+- AUROC.
+- Checkpoint identifier.
+- GPU details.
+- Execution status.
+
+Produce publication-quality plots in PNG and PDF formats.
+
+Preserve full numerical precision in CSV files and use suitable rounding only for presentation tables.
+
+# 13. Final experimental report
+
+Create `EXPERIMENT_REPORT.md` inside the new folder.
+
+It should contain:
+
+1. Executive summary.
+2. Experimental setup.
+3. Mathematical motivation.
+4. Experiment configurations.
+5. Results for each experiment.
+6. Interpretation of positive and negative findings.
+7. Comparison against existing baselines.
+8. Recommended correction budget.
+9. Limitations.
+10. Presentation-ready conclusions.
+11. Reproduction commands.
+12. Completed, failed and pending experiments.
+13. Git status verification.
+
+Specifically answer these questions:
+
+- Does angular variation correlate with observed Heun correction magnitude?
+- Is 25 a reasonable correction budget?
+- Does our angular criterion outperform simple central selection?
+- Does crossover weighting contribute useful information?
+- Does the exact angular score produce the same ranking?
+- Is the midpoint approximation practically necessary?
+- Does EDM-inspired grid redistribution perform better under the same NFE budget?
+- Can we preserve comparable fidelity while reducing sampling time?
+- Which claims can we confidently defend before our professor?
+- Which claims remain unproven?
+
+# 14. Academic integrity
+
+Do not fabricate, extrapolate or invent experimental results.
+
+Do not hide negative results.
+
+Do not selectively report only metrics favoring our method.
+
+Do not claim that our heuristic proves optimal numerical correction placement.
+
+Distinguish between:
+
+- Mathematical derivation.
+- Mathematical approximation guarantee.
+- Empirical evidence.
+- Research hypothesis.
+- Unverified novelty.
+
+We are investigating a mathematically motivated heuristic, not attempting to establish a predetermined conclusion.
+
+# 15. Final deliverable to me
+
+Once the experiments are executed, provide:
+
+- A concise summary of the main findings.
+- All generated plots.
+- The master comparison CSV.
+- The final experimental report.
+- Total GPU sampling time and total wall-clock time.
+- Any implementation issues encountered.
+- A list of completed and unfinished experiments.
+- Confirmation that no existing repository files were modified.
+
+Prioritize reliable results over the number of completed experiments.
+
+Begin by inspecting the repository and verifying the existing experimental setup. Then implement the isolated experimental framework and execute the experiments in the priority order specified above.
