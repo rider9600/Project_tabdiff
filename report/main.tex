@@ -130,13 +130,20 @@ The published test aggregates at epoch 750 compare default, random remask and gr
 \resizebox{\linewidth}{!}{\input{../results/tdrive_k300/table.tex}}
 \end{table}
 
-Graph remasking raises validity from 61.03\% to 87.00\% while mean segment count falls from 3.858 to 2.566, busy-road $\rho$ falls from 0.814 to 0.519, and train-copy share rises from 46.96\% to 62.23\%. Random remasking reaches 62.60\% with mean segment count 3.854. The published report gives realized remask rates of 0.49\% for random and 0.16\% for graph, so this comparison does not match realized remasking intensity or final cardinality. Markov reaches 100\% validity by construction with 92.75\% exact training copies. The high exact-match rate of the real test transactions also illustrates the effect of a sparse representation. These overlap rates are descriptive.
+Graph remasking raises validity from 61.03\% to 87.00\% while mean segment count falls from 3.858 to 2.566, busy-road $\rho$ falls from 0.814 to 0.519, and train-copy share rises from 46.96\% to 62.23\%. Figure~\ref{fig:tdrive-validity} shows the trade-off between path validity and road-use agreement. Random remasking reaches 62.60\% with mean segment count 3.854. The published report gives realized remask rates of 0.49\% for random and 0.16\% for graph, so this comparison does not match realized remasking intensity or final cardinality. Markov reaches 100\% validity by construction with 92.75\% exact training copies. The high exact-match rate of the real test transactions also illustrates the effect of a sparse representation. These overlap rates are descriptive.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.78\linewidth,height=.36\textheight,keepaspectratio]{../docs/report/figures/tradeoff.png}
+\caption{T-Drive test-set validity versus busy-road Spearman correlation. Graph-aware remasking increases raw validity and reduces road-use agreement relative to default TabDiff. Where shown, bars are 95\% intervals over the three sampling seeds.}
+\label{fig:tdrive-validity}
+\end{figure}
 
 For cardinality $K=|E_x|$ and validity event $V$,
 \[
  \Pr(V)=\sum_k \Pr(V\mid K=k)\Pr(K=k).
 \]
-The aggregate increase could reflect changes in either factor. Empty-row rates are 0.37\% for default and 0.79\% for graph. Conditioning on nonempty rows still gives 61.25\% and 87.69\%, respectively. Empty rows alone cannot account for the increase, and this comparison still includes singletons. The published data do not identify equal-cardinality validity, validity at $K\ge2$, cardinality-standardized validity, or a length-matched random-deletion control. These analyses require authorized row-level evidence. The T-Drive data policy restricts redistribution, and this submission carries only published summaries \cite{tdrivepolicy}.
+The aggregate increase could reflect changes in either factor. Empty-row rates are 0.37\% for default and 0.79\% for graph. Conditioning on nonempty rows still gives 61.25\% and 87.69\%, respectively. Empty rows alone cannot account for the increase, and this comparison still includes singletons. The published data do not identify equal-cardinality validity, validity at $K\ge2$, cardinality-standardized validity, or a length-matched random-deletion control. These analyses require authorized row-level evidence. The evaluation in this report uses published aggregates. The project data policy restricts redistribution of T-Drive row-level records and derivatives \cite{tdrivepolicy}.
 
 \section{Conclusions, contributions and reproducibility}
 Naveen Kumar reproduced TabDiff on Adult, implemented selective numerical correction, and evaluated it in the CPU, base GPU, and supplementary GPU campaigns. Selective 50 lowered mean T4 sampling time by 18.8\% relative to Full Heun 50 while keeping all 50 categorical update opportunities. The 49-call Full Heun 25 baseline ran faster with higher default Trend error. At 75 calls, shorter grids favored some fidelity measures, while Selective 50 had the lowest default Trend error among the grid comparisons. The three seeds measure sampling variation for a single trained checkpoint.

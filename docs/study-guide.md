@@ -177,4 +177,4 @@ No. Raw validity is $\sum_k P(V\mid K=k)P(K=k)$. The graph sampler changes mean 
 
 It describes variability across three draws from the same checkpoint. Independent training runs, multiple datasets and hardware, and more paired sampling seeds would address generalization and timing variability. Equivalence would require a justified margin and an appropriate design. T-Drive separately needs an authorized cardinality-controlled analysis.
 
-Use the [slide notes](../presentation/speaker-notes.md) for timing, and the [report source](../report/main.tex) for citations and derivations.
+Use the [combined presentation](../combined_presenta.pdf) for the talk sequence and the [report source](../report/main.tex) for citations and derivations.

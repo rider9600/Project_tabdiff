@@ -83,7 +83,14 @@ The supplementary campaign used the same epoch-8,000 checkpoint, Tesla T4, and s
 Along Full Heun 50 trajectories, the angular score had mean Spearman correlation 0.772 with the RMS displacement from Euler to Heun. Angular placement captured 90.64\% of the squared displacement, and central placement captured 96.11\%. This comparison measures the change introduced by the corrector along the sampled trajectory. The true integration error remains unknown.
 
 \paragraph{Correction budget and placement.}
-The budget sweep tested 0, 10, 15, 20, 25, 30, 40, and 49 corrections. Going from 25 to 30 added 3.17 s per draw for a 0.013-percentage-point decrease in default Trend error. At 25 corrections, central and crossover-only placement shared 23 and 24 intervals with the angular rule and gave similar fidelity. The log-noise-only, uniform, and random policies gave higher mean Trend errors.
+The budget sweep tested 0, 10, 15, 20, 25, 30, 40, and 49 corrections (Figure~\ref{fig:budget-sweep}). Going from 25 to 30 added 3.17 s per draw for a 0.013-percentage-point decrease in default Trend error. At 25 corrections, central and crossover-only placement shared 23 and 24 intervals with the angular rule and gave similar fidelity. The log-noise-only, uniform, and random policies gave higher mean Trend errors.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.94\linewidth,height=.34\textheight,keepaspectratio]{../time_constrained_experimetns/published/plots/budget_tradeoffs.png}
+\caption{Adult correction-budget sweep on the 50-step grid. Default Trend error and downstream AUROC are shown against sampling time and denoiser calls (NFE) per batch. Each point is the mean over three T4 draws. Orange marks 25 corrections (75 calls per batch).}
+\label{fig:budget-sweep}
+\end{figure}
 
 \paragraph{Matched-call grids.}
 Each 38-step Full Heun grid uses 75 calls per batch. The uniform grid was fastest among these and Selective 50 at 26.96 s per draw. The nonuniform $q=0.5$ grid had lower Shape and all-pair Trend errors than Selective 50 (0.8395\% and 1.5482\% versus 0.9499\% and 1.6421\%). Selective 50 gave lower default Trend error (1.5114\% versus 1.5880\%) and retained 50 categorical update opportunities versus 38.

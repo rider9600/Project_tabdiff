@@ -25,10 +25,10 @@ if [ ! -x "$ENV/bin/python" ]; then
 fi
 set +u; source "$ENV/bin/activate"; set -u
 python -m pip install -q --upgrade pip
-python -m pip install -q -r requirements_match.txt
+python -m pip install -q -r requirements/tdrive-match.txt
 # PyTorch with CUDA 12.8 (supports the RTX 2080 Ti, sm_75), then the TabDiff packages.
 python -m pip install -q torch --index-url https://download.pytorch.org/whl/cu128
-python -m pip install -q -r requirements_tabdiff.txt
+python -m pip install -q -r requirements/tdrive-tabdiff.txt
 python -c "import osmnx, leuvenmapmatching, rtree, pyproj, pandas, pyarrow, mlxtend; print('imports ok', osmnx.__version__)"
 python -c "import torch, sklearn, scipy, sdmetrics, xgboost, tomli, tomli_w, prdc, icecream, category_encoders; print('tabdiff imports ok, torch', torch.__version__)"
 # The project env itself must run a CUDA kernel on this GPU, since common.sh checks the GPU with it.

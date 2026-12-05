@@ -1,6 +1,6 @@
 # Reproduce the Adult experiments
 
-Run commands from the repository root on `submission-ready`. The published submission artifacts are in [results/adult](../results/adult). Write reruns and new figures under `workspace/`. The evaluation commands reject output paths inside `results/` and `archive/`.
+Run commands from the repository root on `main`. The published submission artifacts are in [results/adult](../results/adult). Write reruns and new figures under `workspace/`. The evaluation commands reject output paths inside `results/` and `archive/`.
 
 ## Private inputs
 
@@ -11,7 +11,7 @@ Request the original archives through the project handoff. Keep them in the igno
 | `tabdiff_complete_results.zip` | CPU and Colab checkpoint handoff with archived regular and EMA samples | `a4a1c25abf771b943fe97d715b197bc83ca5a27c40a0ff13ed5251fe3cfad454` |
 | `tabdiff-adult-kaggle-offline.zip` | Verified Tesla T4 input bundle | `324ba002684a25a9cb41830cde48153972ad5201686cd0f6934b1b5f53480304` |
 
-The regular checkpoint file `model_8000.pt` has SHA-256 `764926b277852724a47658e2671d0fdf09eeb2c3a14174581846f5168dfe8ccb`. Load `config.pkl` only from the verified project handoff. The original Kaggle output archives are also stored privately. The tracked folders hold the curated metrics, configuration, and figures.
+The regular checkpoint file `model_8000.pt` has SHA-256 `764926b277852724a47658e2671d0fdf09eeb2c3a14174581846f5168dfe8ccb`. Load `config.pkl` only from the verified project handoff. The tracked folders hold the curated metrics, configuration, and figures. The [supplementary results](../time_constrained_experimetns/results.md) link to the full supplementary output archive.
 
 ## Windows CPU setup
 
