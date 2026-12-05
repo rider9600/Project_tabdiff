@@ -1,0 +1,23 @@
+﻿\begin{frame}{(i) Adult CPU pilot}
+\small
+2,048 generated rows per run. Three sampling seeds from one checkpoint, four CPU threads.
+\begin{center}
+\input{table.tex}
+\end{center}
+\footnotesize Lower Shape/Trend error and higher AUROC are preferable. Values are mean $\pm$ sample standard deviation. XGBoost was fitted on synthetic data and tested on the real holdout.
+\note{2 minutes. Compare the three 75-call policies before comparing them with the 99-call baseline.}
+\end{frame}
+
+\begin{frame}{(i) What the pilot establishes}
+\begin{itemize}
+\item \textbf{24.2\% fewer network calls.} The schedule-based policy kept the 50-step grid and reduced calls from 99 to 75.
+\item \textbf{Similar mean fidelity to the original.} Shape was 1.62\% for both. Trend was 3.43\% versus 3.39\%.
+\item \textbf{Matched-budget comparison.} Shape beat both 75-call controls on all three seeds. Trend against the 38-step policy was mixed.
+\item \textbf{Timing.} Mean CPU sampling fell from 78.3 to 48.3 seconds, with substantial variation across runs.
+\end{itemize}
+\small
+\textbf{Scope.} One dataset, one training checkpoint, small generated tables, and CPU timing.
+\par\medskip
+\textbf{Next test.} Run full-size tables on another dataset and compare against a fixed central correction window.
+\note{2 minutes including questions. Ask when preserving extra categorical updates would be worth more than spending budget on numerical correction.}
+\end{frame}

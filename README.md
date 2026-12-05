@@ -1,196 +1,51 @@
-# TabDiff: Reproduction, Algorithmic Extensions, and Evaluation
-> **Course Project:** Diffusion and Flow Matching Generative AI (DFMGAI)  
-> **Topic:** TabDiff: A Mixed-Type Diffusion Model for Tabular Data Generation (ICLR 2025)  
-> **Team:** Project Group  
+# TabDiff course project
+
+TabDiff generates tables with both numerical and categorical columns. We reproduced Adult income synthesis to study the quality and computation trade-off in mixed diffusion. We also studied whether a road graph can improve the validity of generated T-Drive road-segment sets. [Original TabDiff paper, ICLR 2025](https://proceedings.iclr.cc/paper_files/paper/2025/file/5c882988ce5fac487974ee4f415b96a9-Paper-Conference.pdf)
 
 ## Where the work is
 
-| Part | Location |
-|---|---|
-| TabDiff reproduction on Adult (8,000 epochs; Shape, Trend, MLE, C2ST, alpha/beta, DCR) | `experiments/eval_adult_full.py`, `results/adult_8000/`, `report/`, `presentation/` |
-| TabDiff on road-traversal transactions (T-Drive, Beijing) with a graph-aware sampler: plan, code, results | `docs/project_plan.md`, `src/roadtx/`, `scripts/`, `ada/`, `docs/results_tdrive.md`, `results/tdrive_k300/` |
-| Final report and presentation for the T-Drive project (sections a-i) | `docs/report/main.tex`, `docs/presentations/Final_Presentation.pptx` |
+| Workstream | Report, slides, and evidence |
+| --- | --- |
+| Course project | [Final report](report/main.pdf), [presentation](presentation/presentation.pdf), and [speaker notes](presentation/speaker-notes.md) |
+| Adult reproduction and selective Heun correction | [Reproduction results](results/adult/reproduction/), [CPU and GPU benchmarks](results/adult/), [sampler implementation](extensions/fast_sampler.py), and [reproduction guide](docs/reproduce-adult.md) |
+| T-Drive road transactions and graph-aware sampling | [T-Drive report](docs/report/main.tex), [Beamer slides](docs/presentations/final_beamer/presentation.pdf), [PowerPoint slides](docs/presentations/Final_Presentation.pptx), [road transaction code](src/roadtx/), and [evaluation](docs/results_tdrive.md) |
 
----
+## Research contributions
 
-## 📌 Executive Summary
+1. **Selective numerical correction.** Our policy ranks intervals by the angular change implied by the learned noise schedules. It retains 50 categorical update opportunities and applies the numerical Heun corrector on 25 steps. The report derives the approximation bound and discusses its scope. [Implementation](extensions/fast_sampler.py)
+2. **Graph-aware remasking.** The T-Drive workstream uses road topology to decide which generated segment indicators the categorical model should revisit. [Published T-Drive aggregates](results/tdrive_k300/published_aggregates.json)
 
-This repository hosts our final course project for **DFMGAI**. We focus on **TabDiff** ([ICLR 2025 paper](https://arxiv.org/abs/2410.20626)), a continuous-time mixed-type diffusion framework designed to model continuous and categorical tabular features within a unified architecture.
+## Final evidence
 
-Our project delivers three core contributions:
-1. **Paper Reproduction:** Systematic reproduction of baseline TabDiff results on the **Adult** benchmark dataset (8,000 epochs on Tesla T4 GPU), evaluated via fidelity (Shape, Trend, $\alpha$-Precision, $\beta$-Recall, C2ST), downstream ML efficiency (MLE / TSTR), and privacy protection (DCR).
-2. **Proposed Extensions (Conceptual / Future Work):**
-   - ⚡ **Fast Mixed-Type Sampling:** Conceptual 2nd-order predictor-corrector prototype in `extensions/fast_sampler.py` (not yet integrated or benchmarked).
-   - 🎯 **Feature-Correlation Coupling & Imbalanced Synthesis:** Proposed future work directions (not yet implemented).
-3. **Academic Deliverables:**
-   - 📊 **LaTeX Presentation:** A 30-minute evaluation presentation in LaTeX Beamer (`presentation/presentation.tex`) adhering to the mandatory sections **(a)** through **(i)**.
-   - 📝 **Project Report:** A comprehensive project report in LaTeX (`report/main.tex`).
+| Experiment | Findings |
+| --- | --- |
+| [Adult reproduction](results/adult/reproduction/all_results.json) | The regular epoch-8000 checkpoint achieved **0.76% Shape error**, **1.46% Trend error**, and **0.9135 AUROC**. |
+| [Adult CPU benchmark](results/adult/cpu/runs.json) | **24 draws**, 2,048 rows per draw. Schedule 50 had lower mean Shape and both Trend errors than uniform and random placement. [Summary CSV](results/adult/cpu/summary.csv) |
+| [Adult GPU benchmark](results/adult/gpu/aggregate/summary.json) | **18 Tesla T4 draws**, 32,561 rows per draw. Schedule 50 used **24.24% fewer denoiser calls** and **18.8% less mean sampling time** than Full Heun 50 (28.94 vs. 35.63 s). Both mean Trend errors rose by less than 0.02 percentage points. [Quality](results/adult/gpu/aggregate/quality_vs_nfe.png) and [runtime](results/adult/gpu/aggregate/sampling_runtime.png) plots |
+| [T-Drive](results/tdrive_k300/published_aggregates.json) | Raw validity rose from **61.03% to 87.00%** while mean segments per row fell from **3.858 to 2.566**. The published aggregates leave validity at equal cardinality unresolved. |
 
----
+Full Heun 25 was faster than Schedule 50 and had higher GPU default Trend error on all three seeds. At 75 NFE, Full Heun 38 was faster and had higher mean AUROC, while Schedule 50 and Central 50 had close quality results. The Adult comparisons use one checkpoint and three sampling seeds per campaign. The paper and the local reproduction use different DCR and coverage protocols.
 
-## 📂 Repository Structure
+## Repository map
 
-To ensure maximum transparency for course professors and evaluators, the repository strictly demarcates the **original author codebase** from **our contributions**:
+| Location | Purpose |
+| --- | --- |
+| [baseline_tabdiff/](baseline_tabdiff) | Vendored upstream source, including the documented local integration patches. See the [upstream README](baseline_tabdiff/README_ORIGINAL.md). |
+| [extensions/](extensions) | Project correction policy. |
+| [experiments/](experiments) | Benchmark, evaluation and plotting entry points, with cloud notebooks and training provenance in subfolders. |
+| [requirements/](requirements) | Hash-pinned Windows CPU environment. |
+| [results/](results) | Frozen Adult reproduction, CPU and GPU evidence, plus published T-Drive aggregates. |
+| [report/](report) and [presentation/](presentation) | Final LaTeX sources and compiled PDFs. |
+| [docs/](docs) and [archive/](archive) | Setup instructions, study material, and historical work. |
 
-```
-Project_tabdiff/
-├── README.md                      # [THIS FILE] Master project guide for evaluators
-│
-├── baseline_tabdiff/              # ORIGINAL PAPER CODEBASE (untouched baseline)
-│   ├── data/                      # Dataset specifications and column metadata
-│   ├── eval/                      # Author evaluation scripts (Fidelity, MLE, DCR)
-│   ├── images/                    # Paper illustrations and schematics
-│   ├── src/                       # Data loaders, environment config, utilities
-│   ├── tabdiff/                   # TabDiff core architecture, schedules, trainer
-│   ├── download_dataset.py        # Dataset downloader
-│   ├── process_dataset.py         # Tabular pre-processing pipeline
-│   ├── main.py                    # Original training entrypoint
-│   ├── tabdiff.yaml               # Conda environment specifications
-│   └── README_ORIGINAL.md         # Original author README
-│
-├── extensions/                    # PROPOSED EXTENSIONS (CONCEPTUAL PROTOTYPES)
-│   └── fast_sampler.py            # Prototype 2nd-order sampler (not yet integrated/benchmarked)
-│
-├── experiments/                   # REPRODUCTION & EVALUATION SCRIPTS
-│   ├── eval_adult_full.py         # Full Adult evaluation suite (Shape, Trend, MLE, C2ST, alpha/beta, DCR)
-│   └── TabDiff_Colab_Reproduction.ipynb # Colab / Kaggle reproduction notebook
-│
-├── results/                       # EXPERIMENTAL RESULTS & LOGS
-│   ├── reproduction_logs/         # Raw logs from paper reproduction
-│   └── efficiency_comparison/     # Speedup and quality trade-off tables
-│
-├── report/                        # PROJECT REPORT (LaTeX source)
-│   └── main.tex                   # Complete project report with paper summary,
-│                                  # reproduction results, and extensions
-│
-└── presentation/                  # FINAL EVALUATION SLIDES (LaTeX Beamer)
-    └── presentation.tex           # Mandatory 30-min Beamer deck adhering to (a)-(i)
-```
+Local private archives and build outputs live under `workspace/`, which is Git-ignored.
 
----
+## Quick start
 
-## 🔬 Paper Overview: Problem, Gaps & TabDiff Formulation
+1. **Read the submission.** Open the [report](report/main.pdf), [Beamer deck](presentation/presentation.pdf), [30-minute speaker notes](presentation/speaker-notes.md), or [viva guide](docs/study-guide.md).
+2. **Reproduce Adult.** Follow the [checkpoint, data and environment setup](docs/reproduce-adult.md). The [Kaggle notebook](experiments/notebooks/Adult_Full_Table_Kaggle_GPU.ipynb) is the verified GPU workflow. It uses the private offline bundle and runs the GPU smoke test, then seeds 401, 502, and 603. The Windows instructions cover the CPU comparison.
+3. **Inspect or build.** Read the raw manifests in [results/](results) or follow the [LaTeX build instructions](docs/build.md). The [T-Drive data and provenance notes](docs/tdrive.md) document the separate authorized workflow.
 
-### 1. Problem Statement & Motivation
-Tabular datasets power mission-critical applications (credit scoring, medical diagnostics, fraud detection). Synthesizing high-quality tabular data enables data sharing while preserving privacy and addressing extreme sample scarcity.
+## Team contributions
 
-### 2. Gaps Addressed by TabDiff
-- **Latent Continuous Models (e.g. TabSyn):** Suffer from quantization collapse and decoding loss when mapping discrete categories to continuous latent vectors.
-- **Disjoint Continuous + Discrete Models (e.g. TabDDPM):** Suffer from unsynchronized time schedules and compounding discrete classification errors.
-- **Uniform Schedules:** Fail to account for massive variance in column entropy and scale across tabular features.
-
-### 3. TabDiff Core Contributions
-- **Joint continuous-time framework:** Integrates VP-SDE for continuous features and categorical jump processes for discrete tokens directly in data space.
-- **Feature-wise learnable schedules:** $\gamma_i(t) = \text{Softplus}(w_i t + b_i)$ learns optimal per-column diffusion rates.
-- **Mixed-type stochastic sampler:** Uses stochastic churn to rectify discrete decoding mistakes.
-
----
-
-## ⚡ Proposed Extensions & Future Work
-
-> **Note:** The extensions below are proposed design directions and are **not implemented/benchmarked** in the current codebase.
-
-| Extension | Focus | Proposed Idea | Status |
-| :--- | :--- | :--- | :--- |
-| **Fast Mixed-Type Sampler** | Efficiency | 2nd-order Heun solver on numericals + dynamic discrete lookahead (`extensions/fast_sampler.py`) | Conceptual prototype (not integrated) |
-| **Coupled Noise Scheduling** | Quality | Mutual-information informed cross-column noise coupling | Future work (not implemented) |
-| **Imbalanced Class Synthesis** | Application | CFG guidance temperature scaling for rare minority classes | Future work (not implemented) |
-
----
-
-## 📊 Experimental Results Summary
-
-### Adult Dataset Reproduction (8,000 Epochs) vs. TabDiff Paper
-
-| Metric | TabDiff Paper (Adult) | Our Repro (8k) | Our Repro (8k EMA) |
-| :--- | :---: | :---: | :---: |
-| **Shape Error (%) $\downarrow$** | $0.63 \pm 0.05$ | **0.76%** (99.24%) | 0.80% (99.20%) |
-| **Trend Error (%) $\downarrow$** | $1.49 \pm 0.16$ | **1.46%** (98.54%) | 1.60% (98.40%) |
-| **Overall Density Score $\uparrow$** | -- | **98.89%** | 98.80% |
-| **Data Validity (%) $\uparrow$** | 100.0% | **100.0%** | **100.0%** |
-| **MLE (XGBoost AUROC) $\uparrow$** | $0.912 \pm 0.002$ | 0.9135 | **0.9138** |
-| **MLE (XGBoost Binary F1) $\uparrow$** | -- | 0.6601 | **0.6774** |
-| **MLE (XGBoost Accuracy) $\uparrow$** | -- | 0.8564 | **0.8616** |
-| **C2ST (Logistic Detection) $\uparrow$** | 0.9950 | 0.9788 | **0.9850** |
-| **$\alpha$-Precision (%) $\uparrow$** | $99.02 \pm 0.20$ | 98.80% | **99.09%** |
-| **$\beta$-Recall (%) $\uparrow$** | $51.64 \pm 0.20$ | 54.40% | **54.81%** |
-| **DCR (2:1 real/test split)** | $50.10\%$ (1:1 split) | 73.90% | 73.93% |
-
-Full raw output is saved in [`results/adult_8000/all_results.json`](results/adult_8000/all_results.json).
-
----
-
-## 🚀 Getting Started & Reproduction Guide
-
-### 1. Environment Setup
-```bash
-# Clone the repository
-git clone https://github.com/rider9600/Project_tabdiff.git
-cd Project_tabdiff
-
-# Create the conda environment
-conda env create -f baseline_tabdiff/tabdiff.yaml
-conda activate tabdiff
-```
-
-### 2. Download and Preprocess Datasets
-```bash
-# Download benchmark datasets
-python baseline_tabdiff/download_dataset.py
-
-# Preprocess dataset (e.g. Adult dataset)
-python baseline_tabdiff/process_dataset.py adult
-```
-
-### 3. Run Baseline Training & Reproduction
-```bash
-# Train baseline TabDiff model
-python baseline_tabdiff/main.py --dataname adult --method tabdiff
-```
-
-### 4. Run Full Adult Evaluation
-```bash
-# Evaluate Shape, Trend, MLE, C2ST, alpha-Precision, beta-Recall, and DCR
-python experiments/eval_adult_full.py
-```
-
----
-
-## 🎓 Mandatory Evaluation Presentation Structure
-
-The final 30-minute evaluation presentation is provided in LaTeX Beamer under [`presentation/presentation.tex`](presentation/presentation.tex). It strictly follows the mandatory nine-part syllabus:
-
-- **(a) Problem Statement and Motivation:** Slides 3–4
-- **(b) Gaps Addressed:** Slide 5
-- **(c) Problem Formulation:** Slide 6
-- **(d) Algorithm:** Slide 7
-- **(e) Theory:** Slide 8
-- **(f) Experiments & Reproduction:** Slide 9
-- **(g) Extensions Done as Part of the Project:** Slide 10
-- **(h) New Results and Algorithms:** Slide 11
-- **(i) New Experimental Results:** Slide 12
-
-To compile the presentation:
-```bash
-cd presentation
-pdflatex presentation.tex
-```
-
----
-
-## 📄 Final Project Report
-
-The complete report source is available in [`report/main.tex`](report/main.tex). It contains the paper summary, reproduction methodology, theoretical derivations, and extended empirical benchmarks.
-
-To compile the report:
-```bash
-cd report
-pdflatex main.tex
-```
-
----
-
-## 👥 Contributors
-- **Course:** Diffusion & Flow Matching Generative AI (DFMGAI)
-- **Repository:** [https://github.com/rider9600/Project_tabdiff](https://github.com/rider9600/Project_tabdiff)
-
+The Adult workstream reproduced the trained run, developed schedule-based correction, and verified the CPU and GPU comparisons. Abhay's workstream developed the T-Drive transaction representation, graph-aware categorical remasking, and the published evaluation. The [training record](docs/training-provenance.md) documents how the Adult checkpoint was produced.

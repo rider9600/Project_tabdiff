@@ -1,0 +1,120 @@
+{
+  "source_commit": "1285b9f4aa73476ca4e10bc5e202422da9f41009",
+  "dataset": "tdrive_k300",
+  "train_rows": 29378,
+  "validation_rows": 4566,
+  "test_rows": 8761,
+  "checkpoint_epoch": 750,
+  "tabdiff_sampling_seeds": [
+    10,
+    11,
+    12
+  ],
+  "baseline_sampling_seeds": [
+    0,
+    1,
+    2
+  ],
+  "graph_remask_strength": 0.1,
+  "methods": {
+    "real_test": {
+      "name": "Real test",
+      "runs": 1,
+      "rows": 8761,
+      "valid_rows": 8761,
+      "empty_rows": 0,
+      "gap_rows": 0,
+      "segments_per_row_mean": 4.257,
+      "busy_road_spearman": 0.8715,
+      "itemset_jaccard": 0.6032,
+      "exact_train_copy_share": 0.9874
+    },
+    "independent": {
+      "name": "Independent",
+      "runs": 3,
+      "rows": 26283,
+      "valid_rows": 1532,
+      "empty_rows": 346,
+      "gap_rows": 24236,
+      "segments_per_row_mean": 4.277666666666668,
+      "busy_road_spearman": 0.9116,
+      "itemset_jaccard": 0,
+      "exact_train_copy_share": 0.0006
+    },
+    "markov": {
+      "name": "Markov",
+      "runs": 3,
+      "rows": 26283,
+      "valid_rows": 26283,
+      "empty_rows": 0,
+      "gap_rows": 0,
+      "segments_per_row_mean": 4.305,
+      "busy_road_spearman": 0.9245666666666666,
+      "itemset_jaccard": 0.5086666666666666,
+      "exact_train_copy_share": 0.9275333333333333
+    },
+    "default": {
+      "name": "Default",
+      "runs": 3,
+      "rows": 26283,
+      "valid_rows": 16040,
+      "empty_rows": 97,
+      "gap_rows": 9692,
+      "segments_per_row_mean": 3.858333333333334,
+      "busy_road_spearman": 0.8143333333333334,
+      "itemset_jaccard": 0.10183333333333333,
+      "exact_train_copy_share": 0.4696
+    },
+    "random0.1": {
+      "name": "Random remask",
+      "runs": 3,
+      "rows": 26283,
+      "valid_rows": 16453,
+      "empty_rows": 102,
+      "gap_rows": 9252,
+      "segments_per_row_mean": 3.8539999999999996,
+      "busy_road_spearman": 0.8091666666666667,
+      "itemset_jaccard": 0.10856666666666666,
+      "exact_train_copy_share": 0.48500000000000004
+    },
+    "graph0.1": {
+      "name": "Graph remask",
+      "runs": 3,
+      "rows": 26283,
+      "valid_rows": 22866,
+      "empty_rows": 207,
+      "gap_rows": 3098,
+      "segments_per_row_mean": 2.5663333333333336,
+      "busy_road_spearman": 0.5194666666666666,
+      "itemset_jaccard": 0.025599999999999998,
+      "exact_train_copy_share": 0.6222666666666666
+    },
+    "difftraj_ft": {
+      "name": "DiffTraj fine-tuned",
+      "runs": 3,
+      "rows": 26283,
+      "valid_rows": 22020,
+      "empty_rows": 2048,
+      "gap_rows": 2174,
+      "segments_per_row_mean": 3.861,
+      "busy_road_spearman": 0.6218666666666667,
+      "itemset_jaccard": 0.33496666666666663,
+      "exact_train_copy_share": 0.6293333333333334
+    },
+    "difftraj_sc": {
+      "name": "DiffTraj scratch",
+      "runs": 3,
+      "rows": 26283,
+      "valid_rows": 18615,
+      "empty_rows": 3881,
+      "gap_rows": 3592,
+      "segments_per_row_mean": 3.704,
+      "busy_road_spearman": 0.5770666666666667,
+      "itemset_jaccard": 0.024000000000000004,
+      "exact_train_copy_share": 0.49413333333333337
+    }
+  },
+  "dataset_policy": "https://github.com/rider9600/Project_tabdiff/blob/1285b9f4aa73476ca4e10bc5e202422da9f41009/DATA.md",
+  "source": "https://github.com/rider9600/Project_tabdiff/blob/1285b9f4aa73476ca4e10bc5e202422da9f41009/results/tdrive_k300/evaluation.json",
+  "aggregation": "Counts reconstructed from four-decimal rates at 8,761 rows per draw, where a unique integer count fits each rounded rate. Remaining columns are means of published per-draw summaries."
+}

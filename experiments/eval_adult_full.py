@@ -8,10 +8,12 @@ Computes all paper metrics on CPU without retraining:
   5. Privacy: Distance to Closest Record (DCR) comparing synthetic->real vs synthetic->test
 """
 
+import argparse
 import json
 import os
 import sys
 from copy import deepcopy
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -21,7 +23,8 @@ from sklearn.metrics import pairwise_distances
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sdmetrics.single_table import LogisticDetection
 
-BASELINE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "baseline_tabdiff"))
+ROOT = Path(__file__).resolve().parents[1]
+BASELINE_DIR = str(ROOT / "baseline_tabdiff")
 sys.path.insert(0, BASELINE_DIR)
 
 import eval.mle.mle as mle_mod
@@ -213,7 +216,15 @@ def evaluate_checkpoint_samples(syn_path: str, info: dict, real_path: str, test_
     }
 
 
-if __name__ == "__main__":
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, required=True, help="New JSON file outside results/ and archive/")
+    output = parser.parse_args().output.resolve()
+    if any(output.is_relative_to((ROOT / folder).resolve()) for folder in ("results", "archive")):
+        parser.error("--output must be outside results/ and archive/ to protect recorded evidence")
+    if output.suffix.lower() != ".json" or output.exists():
+        parser.error("--output must name a new .json file")
+
     os.chdir(BASELINE_DIR)
     with open("data/adult/info.json", "r") as f:
         info = json.load(f)
@@ -230,8 +241,6 @@ if __name__ == "__main__":
         results[name] = evaluate_checkpoint_samples(rel_path, info, real_path, test_path)
         print(json.dumps(results[name], indent=2))
 
-    # Save combined JSON to results/adult_8000/all_results.json
-    out_json_path = os.path.abspath(os.path.join("..", "results", "adult_8000", "all_results.json"))
     combined = dict(results["epoch_8000"])
     combined["ema"] = results["epoch_8000_ema"]
     combined["paper_tabdiff_adult_reference"] = {
@@ -243,6 +252,12 @@ if __name__ == "__main__":
         "beta_recall": 0.5164,
         "dcr": 0.5010,
     }
-    with open(out_json_path, "w") as f:
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("x", encoding="utf-8") as f:
         json.dump(combined, f, indent=2)
-    print(f"\nSaved full evaluation results to {out_json_path}")
+        f.write("\n")
+    print(f"\nSaved full evaluation results to {output}")
+
+
+if __name__ == "__main__":
+    main()
